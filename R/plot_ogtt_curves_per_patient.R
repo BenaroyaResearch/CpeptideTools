@@ -33,6 +33,7 @@
 #' @import ggplot2
 #' @importFrom grDevices pdf dev.off
 #' @importFrom stats as.formula
+#' @importFrom rlang .data
 #' @export
 #' @return invisibly, the filtered and processed long-format data frame used for plotting,
 #'   with one row per patient per draw date per timepoint. As a side effect, writes a
@@ -69,7 +70,7 @@ plot_ogtt_curves_per_patient <- function(data,
   # Check that requested columns exist
   required_vars <- c(id_var, draw_dt_var, time_var, value_var, ogtt_type_var)
   
-  missing_vars <- setdiff(required_vars, names(data))
+  missing_vars <- base::setdiff(required_vars, names(data))
   
   if (length(missing_vars) > 0) {
     stop(

@@ -17,10 +17,12 @@ import(ggplot2)
 import(lme4)
 import(magrittr)
 import(purrr)
-import(rlang)
 import(stats)
 import(stringr)
 import(tidyr)
-importFrom(grDevices,dev.off)
-importFrom(grDevices,pdf)
+importFrom(grDevices,
+  dev.off,
+  pdf
+)
+importFrom(rlang,.data)
 importFrom(stats,as.formula)

@@ -1,6 +1,6 @@
 Package: CpeptideTools
 Title: Tools for handling C-peptide data from MMTT/OGTT
-Version: 0.0.0.9003
+Version: 0.0.0.9004
 Authors@R: person("Matthew", "Dufort", email = "matt.dufort@gmail.com", role = c("aut", "cre"))
 Description: This package contains functions for handling C-peptide data, calculating rates of change using a number of differnet models.
 Imports:
@@ -10,9 +10,11 @@ Imports:
     tidyr,
     checkmate,
     lme4,
-    rlang
+    rlang,
+    ggplot2,
+    purrr
 Depends: R (>= 3.5.2)
 License: GPL-3
 Encoding: UTF-8
 LazyData: true
-Config/roxygen2/version: 8.0.0
+Config/roxygen2/version: 8.1.1

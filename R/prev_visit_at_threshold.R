@@ -16,7 +16,6 @@
 #' @param sort_column character or numeric, the column on which each subject's visits should be sorted. This should be either numeric, date, or character that will be sorted consistently by dplyr::arrange(). If set to NULL, rows for each subject will be assumed to be in the desired order. By default it uses "visit".
 #' @param auc_column character or numeric, the column containing the C-peptide AUC values. By default it uses "auc".
 #' @import dplyr
-#' @import rlang
 #' @export
 #' @return a logical vector, with each element corresponding to a row of the input data frame; contains TRUE if the subject already had C-peptide AUC at or below the threshold at prior visits, and FALSE otherwise.
 #' @usage
