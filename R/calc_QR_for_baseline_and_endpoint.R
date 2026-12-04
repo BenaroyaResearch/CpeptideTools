@@ -22,6 +22,7 @@
 #'   containing the subject's age at baseline.
 #' @import dplyr
 #' @import magrittr
+#' @importFrom rlang .data
 #' @export
 #' @return the input data frame with four additional columns appended: \code{log_mean_AUC_baseline}
 #'   (log-transformed baseline AUC), \code{log_mean_AUC_response} (log-transformed response AUC),

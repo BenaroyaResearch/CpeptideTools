@@ -53,7 +53,7 @@ calc_dptrs <-
     if (is.numeric(cpeptide_fasting_colname)) {
       cpeptide_fasting_colname <- colnames(input_data)[cpeptide_fasting_colname]
     }
-    assert(check_string(cpeptide_fasting_colname))
+    assert(checkmate::check_string(cpeptide_fasting_colname))
     assert_names(
       colnames(input_data),
       must.include = cpeptide_fasting_colname
@@ -136,7 +136,7 @@ calc_dptrs <-
     if (is.numeric(bmi_colname)) {
       bmi_colname <- colnames(input_data)[bmi_colname]
     }
-    assert(check_string(bmi_colname))
+    assert(checkmate::check_string(bmi_colname))
     assert(
       ifelse(
         bmi_colname %in% colnames(input_data),
@@ -151,7 +151,7 @@ calc_dptrs <-
     if (is.numeric(age_colname)) {
       age_colname <- colnames(input_data)[age_colname]
     }
-    assert(check_string(age_colname))
+    assert(checkmate::check_string(age_colname))
     assert(
       ifelse(
         age_colname %in% colnames(input_data),

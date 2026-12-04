@@ -53,6 +53,7 @@
 #' @import purrr
 #' @import stringr
 #' @import magrittr
+#' @importFrom rlang .data
 #' @export
 #' @return invisibly, a named list with three elements: \code{plots} (a named list of
 #'   \code{ggplot} objects, one per study/prediction-level combination), \code{png_files} (a
