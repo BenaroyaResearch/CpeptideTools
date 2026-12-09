@@ -36,12 +36,15 @@ prev_visit_at_threshold <-
     } else if (!(identifier_column %in% colnames(cpeptide_auc_data)))
       stop("Argument `identifier_column` specifies a column name that is not present in input data.")
       
-    if (is.numeric(sort_column)) {
-      if (!(sort_column %in% 1:ncol(cpeptide_auc_data)))
-        stop("Argument `sort_column` specifies a column number that is not present in input data.")
-      sort_column <- colnames(cpeptide_auc_data)[sort_column]
-    } else if (!(sort_column %in% colnames(cpeptide_auc_data)))
-      stop("Argument `sort_column` specifies a column name that is not present in input data.")
+    # sort_column = NULL means the rows are already in visit order, so there is nothing to check
+    if (!is.null(sort_column)) {
+      if (is.numeric(sort_column)) {
+        if (!(sort_column %in% 1:ncol(cpeptide_auc_data)))
+          stop("Argument `sort_column` specifies a column number that is not present in input data.")
+        sort_column <- colnames(cpeptide_auc_data)[sort_column]
+      } else if (!(sort_column %in% colnames(cpeptide_auc_data)))
+        stop("Argument `sort_column` specifies a column name that is not present in input data.")
+    }
     
     if (is.numeric(auc_column)) {
       if (!(auc_column %in% 1:ncol(cpeptide_auc_data)))

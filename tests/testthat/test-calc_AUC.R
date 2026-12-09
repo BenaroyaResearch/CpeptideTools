@@ -35,12 +35,39 @@ test_that("AUC-07: initial_timepoint = 'average' averages the pre-meal and 0 min
   expect_equal(calc_AUC(make_mmtt_wide(), initial_timepoint = "average"), c(345, 330))
 })
 
-test_that("AUC-08 [known defect D5]: 'average' without a pre-meal column gives an informative error", {
+test_that("AUC-08: 'average' without a pre-meal column warns and uses the 0 minute value; without a 0 minute column it errors (fixed defect D5)", {
   mmtt_wide_no_pre_meal <- make_mmtt_wide()
   mmtt_wide_no_pre_meal$pep_10 <- NULL
+  expect_warning(
+    auc_values <- calc_AUC(mmtt_wide_no_pre_meal, initial_timepoint = "average"),
+    regexp = "no column before 0 minutes \\(e.g. 'pep_10'\\).*0 minute value is used alone")
+  # the same as initial_timepoint = "zero"
+  expect_equal(auc_values, auc_2_hour_expected)
+
+  mmtt_wide_no_zero <- make_mmtt_wide()
+  mmtt_wide_no_zero$pep0 <- NULL
   expect_error(
-    calc_AUC(mmtt_wide_no_pre_meal, initial_timepoint = "average"),
-    regexp = "timepoint", ignore.case = TRUE)
+    calc_AUC(mmtt_wide_no_zero, initial_timepoint = "average"),
+    regexp = "needs a 0 minute column \\(e.g. 'pep0'\\)")
+
+  # the warning and the error quote the caller's prefix
+  mmtt_wide_cpeptide <- mmtt_wide_no_pre_meal
+  colnames(mmtt_wide_cpeptide) <- sub("^pep", "cpeptide", colnames(mmtt_wide_cpeptide))
+  expect_warning(
+    calc_AUC(mmtt_wide_cpeptide, pep_colname = "cpeptide", initial_timepoint = "average"),
+    regexp = "'cpeptide_10'.*prefix 'cpeptide'")
+  mmtt_wide_cpeptide_no_zero <- mmtt_wide_no_zero
+  colnames(mmtt_wide_cpeptide_no_zero) <- sub("^pep", "cpeptide", colnames(mmtt_wide_cpeptide_no_zero))
+  expect_error(
+    calc_AUC(mmtt_wide_cpeptide_no_zero, pep_colname = "cpeptide", initial_timepoint = "average"),
+    regexp = "'cpeptide0'.*prefix 'cpeptide'")
+
+  # no warning when a pre-meal column exists, even if all its values are missing
+  mmtt_wide_pre_meal_all_missing <- make_mmtt_wide()
+  mmtt_wide_pre_meal_all_missing$pep_10 <- NA
+  expect_no_warning(
+    auc_values <- calc_AUC(mmtt_wide_pre_meal_all_missing, initial_timepoint = "average"))
+  expect_equal(auc_values, auc_2_hour_expected)
 })
 
 test_that("AUC-09: unrecognized initial_timepoint is an error", {
@@ -99,36 +126,58 @@ test_that("AUC-14: 'weighted_average' cannot fill two consecutive missing timepo
   expect_equal(auc_values, c(NA, 337.5))
 })
 
-test_that("AUC-15 [known defect D2]: unrecognized auc_timeframe is an error", {
-  expect_error(calc_AUC(make_mmtt_wide(), auc_timeframe = "2hr"))
+test_that("AUC-15: an unrecognized auc_timeframe is an informative error (fixed defect D2)", {
+  mmtt_wide <- make_mmtt_wide()
+  # previously each of these was silently treated as "4-hour"
+  for (bad_timeframe in c("2 hour", "4 hr", "2h", "180", "")) {
+    expect_error(
+      calc_AUC(mmtt_wide, auc_timeframe = bad_timeframe),
+      regexp = "auc_timeframe.*2-hour.*4-hour",
+      info = bad_timeframe)
+  }
+  # previously these failed with unrelated messages
+  expect_error(calc_AUC(mmtt_wide, auc_timeframe = NA_character_), regexp = "auc_timeframe")
+  expect_error(calc_AUC(mmtt_wide, auc_timeframe = c("2-hour", "4-hour")), regexp = "auc_timeframe")
+  expect_error(calc_AUC(mmtt_wide, auc_timeframe = 2), regexp = "auc_timeframe")
 })
 
-test_that("AUC-16 [known defect D3]: columns that merely end in the prefix are ignored", {
+test_that("AUC-29: the 4-hour AUC ends at 240 minutes, ignoring later draws", {
+  # previously a 300 minute draw was added to the "4-hour" AUC (495 + 60 = 555)
+  mmtt_wide <- make_mmtt_wide()
+  mmtt_wide$pep300 <- c(1, 1)
+  expect_equal(calc_AUC(mmtt_wide, auc_timeframe = "4-hour"), auc_4_hour_expected)
+  expect_equal(calc_AUC(mmtt_wide), auc_2_hour_expected)
+})
+
+test_that("AUC-16: columns that merely end in the prefix are ignored (fixed defect D3)", {
   mmtt_wide <- make_mmtt_wide()
   mmtt_wide$othercpep60 <- 100
   expect_equal(calc_AUC(mmtt_wide), auc_2_hour_expected)
 })
 
-test_that("AUC-17: underscore-separated column names never silently return nothing (D4)", {
-  # Acceptable outcomes: the correct AUC, or an error. Not acceptable: numeric(0).
-  # The two-timepoint check now turns this into an error. Still open (D4): whether "pep_15"
-  # should be read as plus 15 rather than minus 15; either answer keeps this test passing.
+test_that("AUC-17: separators meant as spacing give an informative order error (fixed defect D4)", {
+  # "_" means minutes before 0, so these read as 0, -15, -30, ... minutes: out of order.
+  # Previously this silently returned numeric(0).
   mmtt_wide <- make_mmtt_wide()
   mmtt_wide$pep_10 <- NULL
   colnames(mmtt_wide) <- c("id", paste0("pep_", c(0, 15, 30, 60, 90, 120, 180, 240)))
-
-  auc_values <- tryCatch(calc_AUC(mmtt_wide), error = function(e) "error")
-  if (identical(auc_values, "error")) {
-    succeed()
-  } else {
-    expect_equal(auc_values, auc_2_hour_expected)
-  }
+  expect_error(
+    calc_AUC(mmtt_wide),
+    regexp = "increasing order of minutes.*pep_15 \\(-15\\)")
 })
 
-test_that("AUC-18: column order does not matter", {
+test_that("AUC-18: wide timepoint columns must be in increasing order; other columns can be anywhere", {
   mmtt_wide <- make_mmtt_wide()
-  mmtt_wide_shuffled <- mmtt_wide[, rev(colnames(mmtt_wide))]
-  expect_equal(calc_AUC(mmtt_wide_shuffled), auc_2_hour_expected)
+
+  # reversing the timepoint columns is an error
+  expect_error(
+    calc_AUC(mmtt_wide[, rev(colnames(mmtt_wide))]),
+    regexp = "increasing order of minutes")
+
+  # moving the identifier column, or adding unrelated columns between timepoints, is fine
+  mmtt_wide_reordered <- mmtt_wide[, c(setdiff(colnames(mmtt_wide), "id"), "id")]
+  mmtt_wide_reordered <- cbind(mmtt_wide_reordered[, 1:4], visit_note = "x", mmtt_wide_reordered[, -(1:4)])
+  expect_equal(calc_AUC(mmtt_wide_reordered), auc_2_hour_expected)
 })
 
 test_that("AUC-19: AUC scales linearly with the values", {
@@ -194,10 +243,10 @@ test_that("AUC-25: no interpolation message when nothing is filled", {
 
 test_that("AUC-26: fewer than two timepoints in the window is an error; exactly two works", {
   one_timepoint <- data.frame(id = 1:2, pep0 = c(1, 1))
-  expect_error(calc_AUC(one_timepoint), regexp = "at least two timepoints")
+  expect_error(calc_AUC(one_timepoint), regexp = "at least two timepoint columns")
   expect_error(
     calc_AUC(one_timepoint, treat_missing = "weighted_average"),
-    regexp = "at least two timepoints")
+    regexp = "at least two timepoint columns")
 
   # with exactly two timepoints there is nothing in between to interpolate
   two_timepoints <- data.frame(id = 1:2, pep0 = c(1, 1), pep120 = c(NA, 3))
@@ -229,4 +278,158 @@ test_that("AUC-28: a visit with a consecutive gap is not partly interpolated", {
     auc_values <- calc_AUC(mmtt_wide, treat_missing = "weighted_average"),
     regexp = "^calc_AUC: 1 visit could not be interpolated")
   expect_equal(auc_values, c(NA, 337.5))
+})
+
+test_that("AUC-30: each accepted spelling of auc_timeframe gives the same window", {
+  mmtt_wide <- make_mmtt_wide()
+  for (timeframe_2_hour in list("2-hour", "2hr", "120", 120, "2-Hour", "2HR")) {
+    expect_equal(
+      calc_AUC(mmtt_wide, auc_timeframe = timeframe_2_hour), auc_2_hour_expected,
+      info = format(timeframe_2_hour))
+  }
+  for (timeframe_4_hour in list("4-hour", "4hr", "240", 240, "4-HOUR", "4Hr")) {
+    expect_equal(
+      calc_AUC(mmtt_wide, auc_timeframe = timeframe_4_hour), auc_4_hour_expected,
+      info = format(timeframe_4_hour))
+  }
+})
+
+test_that("AUC-31: '_', '.', '-' and 'm' after the prefix all mean minutes before 0", {
+  # with initial_timepoint = "average", visit 2's 0 minute value becomes mean(1, 3) = 2,
+  # so a correctly read pre-meal column gives c(345, 330), as in AUC-07
+  for (separator in c("_", ".", "-", "m")) {
+    mmtt_wide <- make_mmtt_wide()
+    colnames(mmtt_wide)[colnames(mmtt_wide) == "pep_10"] <- paste0("pep", separator, "10")
+    expect_equal(
+      calc_AUC(mmtt_wide, initial_timepoint = "average"), c(345, 330),
+      info = separator)
+  }
+})
+
+test_that("AUC-32: a column starting with the prefix and ending in a digit, but malformed, is an error naming it", {
+  for (malformed_name in c("pep:10", "pep+10", "peptide60", "pep_m10", "pep1_2", "pep7.5")) {
+    mmtt_wide <- make_mmtt_wide()
+    mmtt_wide[[malformed_name]] <- 1
+    expect_error(
+      calc_AUC(mmtt_wide),
+      regexp = paste0("could not read a minute value.*'", stringr::str_escape(malformed_name), "'"),
+      info = malformed_name)
+  }
+})
+
+test_that("AUC-33: columns starting with the prefix but not ending in a digit are ignored", {
+  mmtt_wide <- make_mmtt_wide()
+  mmtt_wide$pep_auc <- 999
+  mmtt_wide$peptide <- "x"
+  expect_equal(calc_AUC(mmtt_wide), auc_2_hour_expected)
+})
+
+test_that("AUC-34: the order check accepts a pre-meal draw and rejects reversed or repeated minutes", {
+  # the example from the specification: -10, 0, 15 is in order
+  expect_equal(
+    calc_AUC(data.frame(pep_10 = 1, pep0 = 1, pep15 = 2, pep120 = 2)),
+    (1 + 2) / 2 * 15 + (2 + 2) / 2 * 105)
+
+  # -10, 0, -15 is not; the error lists each column with the minutes read from its name
+  expect_error(
+    calc_AUC(data.frame(pep_10 = 1, pep0 = 1, pep_15 = 2, pep120 = 2)),
+    regexp = "pep_10 \\(-10\\), pep0 \\(0\\), pep_15 \\(-15\\), pep120 \\(120\\)")
+
+  # "pep_0" and "pep0" are both 0 minutes: a repeat
+  expect_error(
+    calc_AUC(data.frame(pep_0 = 1, pep0 = 1, pep15 = 2, pep120 = 2)),
+    regexp = "no repeats")
+})
+
+test_that("AUC-35: a prefix containing regular-expression characters is matched literally", {
+  mmtt_wide <- make_mmtt_wide()
+  colnames(mmtt_wide) <- sub("^pep", "c.pep", colnames(mmtt_wide))
+  # "cXpep0" would match an unescaped "c.pep" prefix
+  mmtt_wide$cXpep0 <- 100
+  expect_equal(calc_AUC(mmtt_wide, pep_colname = "c.pep"), auc_2_hour_expected)
+})
+
+test_that("AUC-36: long format does not depend on row order or timepoint type", {
+  mmtt_long <- make_mmtt_long()
+  # rows shuffled and timepoints stored as text, which sort as "0", "120", "15", ...
+  mmtt_long_shuffled <- mmtt_long[rev(seq_len(nrow(mmtt_long))), ]
+  mmtt_long_shuffled$timepoint <- as.character(mmtt_long_shuffled$timepoint)
+  expect_equal(calc_AUC(mmtt_long_shuffled, input_format = "long"), auc_2_hour_expected)
+})
+
+test_that("AUC-37: column-name errors quote the prefix given in pep_colname", {
+  # Every error about wide-format column names should use the prefix the caller chose,
+  # never the default "pep".
+  error_message_from <- function(expression_to_run) {
+    tryCatch({
+      force(expression_to_run)
+      NA_character_
+    }, error = function(e) conditionMessage(e))
+  }
+  expect_uses_prefix <- function(error_message, prefix) {
+    expect_false(is.na(error_message))
+    expect_match(error_message, paste0("'", prefix), fixed = TRUE)
+    # no quoted name starting with the default prefix ("'cpeptide" does not contain "'pep")
+    expect_no_match(error_message, "'pep", fixed = TRUE)
+  }
+
+  mmtt_wide <- make_mmtt_wide()
+  colnames(mmtt_wide) <- sub("^pep", "cpeptide", colnames(mmtt_wide))
+
+  # malformed column name
+  mmtt_wide_malformed <- mmtt_wide
+  mmtt_wide_malformed[["cpeptide:10"]] <- 1
+  malformed_error <- error_message_from(calc_AUC(mmtt_wide_malformed, pep_colname = "cpeptide"))
+  expect_uses_prefix(malformed_error, "cpeptide")
+  expect_match(malformed_error, "e.g. 'cpeptide0' or 'cpeptide_10'", fixed = TRUE)
+
+  # columns out of order
+  order_error <- error_message_from(calc_AUC(
+    data.frame(cpeptide_10 = 1, cpeptide0 = 1, cpeptide_15 = 2, cpeptide120 = 2),
+    pep_colname = "cpeptide"))
+  expect_uses_prefix(order_error, "cpeptide")
+  expect_match(order_error, "so 'cpeptide_15' is -15 minutes", fixed = TRUE)
+
+  # fewer than two timepoint columns
+  too_few_error <- error_message_from(calc_AUC(
+    data.frame(id = 1, cpeptide0 = 1), pep_colname = "cpeptide"))
+  expect_uses_prefix(too_few_error, "cpeptide")
+  expect_match(too_few_error, "Found: 'cpeptide0'.", fixed = TRUE)
+
+  # no columns match the default prefix: the message says which prefix was used
+  no_match_error <- error_message_from(calc_AUC(mmtt_wide))
+  expect_match(no_match_error, "prefix 'pep' (from `pep_colname`)", fixed = TRUE)
+  expect_match(no_match_error, "Found: none.", fixed = TRUE)
+})
+
+test_that("AUC-38: 'average' ignores a missing pre-meal or 0 minute value, and is NA only if both are missing", {
+  mmtt_wide <- make_mmtt_wide()
+
+  # visit 1: pre-meal value missing, so the 0 minute value (1) is used: AUC unchanged at 345
+  # visit 2: 0 minute value missing, so the pre-meal value (1) is used: first trapezoid
+  #          becomes (1 + 2) / 2 * 15 = 22.5 instead of 37.5, so the AUC is 337.5 - 15 = 322.5
+  mmtt_wide_one_missing <- mmtt_wide
+  mmtt_wide_one_missing$pep_10[1] <- NA
+  mmtt_wide_one_missing$pep0[2] <- NA
+  expect_equal(calc_AUC(mmtt_wide_one_missing, initial_timepoint = "average"), c(345, 322.5))
+
+  # a 0 minute value filled from the pre-meal value is not a gap to interpolate, so no message
+  expect_no_message(
+    auc_values <- calc_AUC(
+      mmtt_wide_one_missing, initial_timepoint = "average", treat_missing = "weighted_average"))
+  expect_equal(auc_values, c(345, 322.5))
+
+  # visit 1: both missing, so NA (not NaN)
+  mmtt_wide_both_missing <- mmtt_wide
+  mmtt_wide_both_missing[1, c("pep_10", "pep0")] <- NA
+  auc_values <- calc_AUC(mmtt_wide_both_missing, initial_timepoint = "average")
+  expect_identical(auc_values[1], NA_real_)
+  expect_equal(auc_values[2], 330)
+})
+
+test_that("AUC-39: 'average' uses the pre-meal draw closest to 0 minutes", {
+  # an earlier pre-meal draw at -30 minutes must not be used
+  mmtt_wide <- make_mmtt_wide()
+  mmtt_wide <- cbind(mmtt_wide[, "id", drop = FALSE], pep_30 = c(100, 100), mmtt_wide[, -1])
+  expect_equal(calc_AUC(mmtt_wide, initial_timepoint = "average"), c(345, 330))
 })

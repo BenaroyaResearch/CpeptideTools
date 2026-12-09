@@ -8,11 +8,11 @@
 #' and whether to use the 0 timepoint or the average of the pre-0 and 0 timepoints as the initial value.
 #' @param input_data data frame containing the C-peptide data from MMTTs or stimulated insulin data from OGTTs. Should contain a unique visit/test identifer and the C-peptide level at each timepoint. If there are issues with values below the detection threshold, those must be resolved before running this function (i.e. values such as "<0.01" are not allowed)
 #' @param input_format character, the format of the C-peptide data. Defaults to "wide", which has each timepoint in a separate column, with a single row for each visit. Set to "long" if the data frame has a separate row for each timepoint.
-#' @param pep_colname character or numeric. Usage depends on the value of \code{input_format}. If \code{input_format} is set to "wide", this should be the prefix of the column identifiers for the timepoint. E.g. if the different timepoints are in columns named "pep0", "pep15", "pep30", then this argument should be set to "pep". If \code{input_format} is set to "long", this argument should be the name or number of the column containing the C-peptide information. Defaults to "pep".
+#' @param pep_colname character or numeric. Usage depends on the value of \code{input_format}. If \code{input_format} is set to "wide", this should be the prefix of the column identifiers for the timepoint. E.g. if the different timepoints are in columns named "pep0", "pep15", "pep30", then this argument should be set to "pep". A timepoint column name must be exactly the prefix, an optional separator, and the minute value; a separator ("_", ".", "-" or "m") means minutes before 0, so "pep_10", "pep.10", "pep-10" and "pepm10" are all -10 minutes. Timepoint columns must appear in increasing order of minutes, with no repeats. Columns that start with the prefix and end in a digit but do not follow this form are an error; other columns are ignored. If \code{input_format} is set to "long", this argument should be the name or number of the column containing the C-peptide information. Defaults to "pep".
 #' @param timepoint_colname character or numeric, the column containing the timepoint values. Used only if \code{input_format} is set to "long".
-#' @param initial_timepoint character, how to handle the initial timepoint. Defaults to "zero", which uses the 0-minute timepoint. Alternative option is "average", which uses the average of the pre-0 timepoint and the 0 timepoint.
+#' @param initial_timepoint character, how to handle the initial timepoint. Defaults to "zero", which uses the 0-minute timepoint. Alternative option is "average", which uses the average of the 0 timepoint and the latest timepoint before 0, ignoring whichever value is missing; the result is NA only if both are missing. "average" requires a 0 minute column (see \code{pep_colname}); without one it is an error. If there is no column before 0 minutes at all, the 0 minute value is used alone, with a warning.
 #' @param treat_missing character, how to handle visits with missing timepoints. Defaults to "drop", which causes any visits missing a timepoint in the AUC window to be dropped. Alternative option is "weighted_average", which causes the AUC to be calculated as if that timepoint were not taken (i.e. the curve is drawn with a straight line between the preceding and following timepoints); this works only for non-consecutive missing timepoints that are not the first or last in the AUC calculation! Visits with a missing first or last draw, or two consecutive missing draws, are not interpolated and get NA. A message reports how many missing values were interpolated across how many visits, and how many visits could not be interpolated.
-#' @param auc_timeframe character, either "2-hour" or "4-hour". Determines whether the AUC is calculated over 2 hours or 4.  If "4-hour" is selected, any 2-hour MMTTs will be dropped. Defaults to "2-hour".
+#' @param auc_timeframe character, the length of the AUC window. Use "2-hour", "2hr", or "120" for 2 hours (draws from 0 to 120 minutes), or "4-hour", "4hr", or "240" for 4 hours (0 to 240 minutes); the minute values may also be given as numbers. Later draws are ignored. Case is ignored; any other value is an error. If a 4-hour window is selected, any 2-hour MMTTs will be dropped. Defaults to "2-hour".
 #' @import stats
 #' @import magrittr
 #' @import tidyr
@@ -33,47 +33,112 @@ calc_AUC <-
     
     input_format <- match.arg(input_format, choices = c("wide", "long"))
     treat_missing <- match.arg(treat_missing, choices = c("drop", "weighted_average"))
-    
+
+    # each allowed timeframe (with its accepted spellings) and the last minute it includes
+    auc_window_end_minutes <- c(
+      "2-hour" = 120, "2hr" = 120, "120" = 120,
+      "4-hour" = 240, "4hr" = 240, "240" = 240)
+    # allow the minute values to be given as numbers (120, 240) as well as text ("120", "240"),
+    # and ignore case ("2HR" is the same as "2hr")
+    if (is.numeric(auc_timeframe)) auc_timeframe <- as.character(auc_timeframe)
+    if (is.character(auc_timeframe)) auc_timeframe <- tolower(auc_timeframe)
+    checkmate::assert_choice(auc_timeframe, choices = names(auc_window_end_minutes))
+
     # convert to wide for simplicity
     if (input_format == "long") {
       input_data <-
         input_data %>%
         tidyr::spread(key = !!timepoint_colname, value = !!pep_colname, sep = "") %>%
-        setNames(str_replace(names(.), paste0(timepoint_colname, "(?=([_.-]?[0-9]+$))"), pep_colname))
+        setNames(
+          str_replace(
+            names(.),
+            paste0("^", stringr::str_escape(timepoint_colname), "(?=[_.m-]?[0-9]+$)"),
+            pep_colname))
     }
-    
-    # create a data frame of timepoint columns and values
+
+    # Find the timepoint columns. A timepoint column name is exactly the prefix (pep_colname), an
+    # optional separator, and the minute value, e.g. "pep0" or "pep120". A separator ("_", ".", "-"
+    # or "m") marks a draw before time 0: "pep_10", "pep.10", "pep-10" and "pepm10" are all
+    # -10 minutes.
+    prefix_pattern <- stringr::str_escape(pep_colname)
+    timepoint_column_pattern <- paste0("^", prefix_pattern, "([_.m-]?)([0-9]+)$")
+
+    # A column that starts with the prefix and ends in a digit, but is not in that form, is an
+    # error, rather than being silently included or ignored.
+    possible_timepoint_columns <-
+      stringr::str_subset(colnames(input_data), paste0("^", prefix_pattern, ".*[0-9]$"))
+    malformed_columns <-
+      possible_timepoint_columns[
+        !stringr::str_detect(possible_timepoint_columns, timepoint_column_pattern)]
+    if (length(malformed_columns) > 0) {
+      stop(
+        "calc_AUC could not read a minute value from these column names: ",
+        paste0("'", malformed_columns, "'", collapse = ", "), ". ",
+        "Timepoint columns must be named '", pep_colname, "', then an optional separator ",
+        "('_', '.', '-' or 'm', meaning minutes before 0), then the minute value, e.g. '",
+        pep_colname, "0' or '", pep_colname, "_10'. Rename or remove these columns.")
+    }
+
+    timepoint_name_parts <- stringr::str_match(possible_timepoint_columns, timepoint_column_pattern)
     timepoints <-
       data.frame(
-        timepoint_col =
-          grep(pattern = paste0(pep_colname, "[_.-]?[0-9]+$"),
-               x = colnames(input_data), value = TRUE) %>%
-          as.character(),
-        stringsAsFactors = FALSE)
-    timepoints <-
-      dplyr::mutate(
-        timepoints,
+        timepoint_col = possible_timepoint_columns,
         timepoint_val =
-          (timepoint_col %>%
-             str_extract("[_.-]?[0-9]+$") %>%
-             str_replace("[_.-]", "-") %>%
-             as.numeric()))
+          ifelse(timepoint_name_parts[, 2] == "", 1, -1) * as.numeric(timepoint_name_parts[, 3]),
+        stringsAsFactors = FALSE)
+
+    # In wide input, the timepoint columns must already be in increasing order of minutes, with no
+    # repeats. This catches a separator that was not meant as a minus sign, e.g. "pep_15" after "pep0".
+    # (Long input is reshaped here, so its column order says nothing about the user's intent.)
+    if (input_format == "wide" && is.unsorted(timepoints$timepoint_val, strictly = TRUE)) {
+      stop(
+        "calc_AUC requires timepoint columns in increasing order of minutes, with no repeats. ",
+        "The columns, with the minutes read from their names, are: ",
+        paste0(timepoints$timepoint_col, " (", timepoints$timepoint_val, ")", collapse = ", "), ". ",
+        "Note that '_', '.', '-' or 'm' after '", pep_colname, "' means minutes before 0, ",
+        "so '", pep_colname, "_15' is -15 minutes.")
+    }
     timepoints <- dplyr::arrange(timepoints, timepoint_val)
     
-    # if 2-hour MMTT, drop all timepoints after 120
-    if (auc_timeframe == "2-hour")
-      timepoints <-
-      dplyr::filter(timepoints, timepoint_val <= 120)
+    # drop all timepoints after the end of the AUC window (120 minutes for 2-hour, 240 for 4-hour)
+    timepoints <-
+      dplyr::filter(timepoints, timepoint_val <= auc_window_end_minutes[[auc_timeframe]])
     
     # handle baseline value
     if (initial_timepoint == "average") {
-      # average 0 and preceding timepoint
-      input_data[, timepoints$timepoint_col[timepoints$timepoint_val == 0]] <-
-        apply(
-          input_data[
-            , timepoints$timepoint_col[
-              c(which(timepoints$timepoint_val == 0)-1, which(timepoints$timepoint_val == 0))]],
-          MARGIN = 1, FUN = mean)
+      # Replace the 0 minute value with the mean of the 0 minute value and the latest draw before
+      # 0 minutes, ignoring whichever is missing. The value is NA only if both are missing.
+      # If there is no column before 0 minutes at all, the 0 minute value is used alone, with a warning.
+      zero_row <- which(timepoints$timepoint_val == 0)
+      pre_zero_rows <- which(timepoints$timepoint_val < 0)
+      columns_found <-
+        if (nrow(timepoints) == 0) "none" else paste0("'", timepoints$timepoint_col, "'", collapse = ", ")
+
+      if (length(zero_row) == 0) {
+        stop(
+          "calc_AUC with initial_timepoint = 'average' needs a 0 minute column (e.g. '",
+          pep_colname, "0'), named with the prefix '", pep_colname, "' (from `pep_colname`). ",
+          "Timepoint columns found: ", columns_found, ".")
+      }
+
+      if (length(pre_zero_rows) == 0) {
+        warning(
+          "calc_AUC with initial_timepoint = 'average' found no column before 0 minutes (e.g. '",
+          pep_colname, "_10'), named with the prefix '", pep_colname, "' (from `pep_colname`), ",
+          "so the 0 minute value is used alone. Timepoint columns found: ", columns_found, ".",
+          call. = FALSE)
+      } else {
+        zero_column <- timepoints$timepoint_col[zero_row]
+        # timepoints are sorted by minutes, so the last pre-zero row is the draw closest to 0
+        pre_zero_column <- timepoints$timepoint_col[max(pre_zero_rows)]
+        baseline_average <-
+          rowMeans(
+            cbind(input_data[[pre_zero_column]], input_data[[zero_column]]),
+            na.rm = TRUE)
+        # rowMeans gives NaN when both values are missing; keep that as an ordinary missing value
+        baseline_average[is.nan(baseline_average)] <- NA
+        input_data[[zero_column]] <- baseline_average
+      }
     } else if (initial_timepoint != "zero") {
       stop("Input value for 'initial_timepoint' not recognized. Should be 'zero' or 'average'.")
     }
@@ -85,9 +150,12 @@ calc_AUC <-
 
     # an AUC needs at least two draws in the window
     if (nrow(timepoints) < 2) {
+      columns_found <-
+        if (nrow(timepoints) == 0) "none" else paste0("'", timepoints$timepoint_col, "'", collapse = ", ")
       stop(
-        "calc_AUC needs at least two timepoints from 0 minutes onward within the AUC window; found ",
-        nrow(timepoints), ". Check `pep_colname` and the column names.")
+        "calc_AUC needs at least two timepoint columns named with the prefix '", pep_colname,
+        "' (from `pep_colname`), from 0 minutes onward within the AUC window. Found: ",
+        columns_found, ".")
     }
 
     # account for missing values (fill in if treat_missing is set to "weighted_average")

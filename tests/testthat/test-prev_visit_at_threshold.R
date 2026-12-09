@@ -57,9 +57,27 @@ test_that("PVT-06: columns by number, non-default names, and Date sort columns a
   expect_identical(prev_visit_at_threshold(visits, threshold = 0.1), expected_flags)
 })
 
-test_that("PVT-07 [known defect D8]: sort_column = NULL uses the existing row order", {
+test_that("PVT-07: sort_column = NULL uses the existing row order (fixed defect D8)", {
   expect_identical(
     prev_visit_at_threshold(make_visits(), threshold = 0.1, sort_column = NULL),
+    c(FALSE, FALSE, TRUE, FALSE, FALSE))
+
+  # the rows really are used as given, not sorted: subject a's rows reversed (AUC 3, 0.1, 5)
+  # now flag only the last row, which follows the 0.1 row
+  visits_reversed <- make_visits()[c(3, 2, 1, 4, 5), ]
+  expect_identical(
+    prev_visit_at_threshold(visits_reversed, threshold = 0.1, sort_column = NULL),
+    c(FALSE, FALSE, TRUE, FALSE, FALSE))
+  # whereas sorting by visit restores the original visit order (flag on visit 3, the first row)
+  expect_identical(
+    prev_visit_at_threshold(visits_reversed, threshold = 0.1),
+    c(TRUE, FALSE, FALSE, FALSE, FALSE))
+
+  # the data need not contain a "visit" column at all
+  visits_no_visit_column <- make_visits()
+  visits_no_visit_column$visit <- NULL
+  expect_identical(
+    prev_visit_at_threshold(visits_no_visit_column, threshold = 0.1, sort_column = NULL),
     c(FALSE, FALSE, TRUE, FALSE, FALSE))
 })
 
