@@ -20,6 +20,9 @@
 #'   containing the mean AUC value at the response timepoint.
 #' @param age_at_baseline_col character, the name of the column in \code{data_to_add_QR_values_to}
 #'   containing the subject's age at baseline.
+#' @details A subject missing any of baseline AUC, response AUC or age gets a QR of \code{NA}, and the
+#'   function gives a warning listing how many values are missing in each column and which rows are
+#'   affected. Other subjects are unaffected.
 #' @import dplyr
 #' @import magrittr
 #' @importFrom rlang .data
@@ -58,18 +61,17 @@ calc_QR_for_baseline_and_endpoint <- function(data_to_add_QR_values_to,
   selected_model <- base_QR_models_minimal[[model_lookup_key]]
   coefs          <- selected_model$coef
   
-  # Build design matrix and compute fitted placebo values via matrix multiplication
-  design_matrix       <- model.matrix(
-    ~ log_mean_AUC_baseline + Age_At_Screening,
-    data = data_to_add_QR_values_to %>%
-      dplyr::transmute(
-        log_mean_AUC_baseline = log(.data[[mean_auc_baseline_col]] + 1),
-        log_mean_AUC_response = log(.data[[mean_auc_response_col]] + 1),
-        Age_At_Screening      = .data[[age_at_baseline_col]]
-      )
-  )
-  fitted_placebo_vals <- as.numeric(design_matrix %*% coefs)
-  
+  # Fitted placebo values; NA where baseline AUC or age is missing
+  fitted_placebo_vals <- calc_QR_placebo_estimates(
+    data_to_add_QR_values_to, coefs, mean_auc_baseline_col, age_at_baseline_col)
+
+  # A missing baseline AUC, response AUC or age gives NA QR for that row; say so
+  warn_missing_QR_inputs(
+    data_to_add_QR_values_to, mean_auc_baseline_col, mean_auc_response_col, age_at_baseline_col,
+    function_name = "calc_QR_for_baseline_and_endpoint",
+    observation_labels = paste("row", seq_len(nrow(data_to_add_QR_values_to))),
+    consequence = "their QR is NA")
+
   data_to_add_QR_values_to %>%
     dplyr::mutate(
       log_mean_AUC_baseline = log(.data[[mean_auc_baseline_col]] + 1),

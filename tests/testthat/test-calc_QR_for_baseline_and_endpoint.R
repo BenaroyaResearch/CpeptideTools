@@ -60,13 +60,46 @@ test_that("QRB-05: tibble input gives a tibble with the same values", {
   expect_equal(result_tibble$QR, run_qr_baseline_endpoint(qr_data)$QR)
 })
 
-test_that("QRB-06 [known defect D9]: a subject with missing age gets NA, and the others are unaffected", {
-  qr_data <- make_qr_data()
-  expected_qr <- run_qr_baseline_endpoint(qr_data)$QR
-  expected_qr[2] <- NA
+test_that("QRB-06: a missing baseline AUC, response AUC or age gives NA for that subject, with a warning (fixed defect D9)", {
+  complete_qr <- run_qr_baseline_endpoint(make_qr_data())$QR
 
-  qr_data$age[2] <- NA
-  expect_equal(run_qr_baseline_endpoint(qr_data)$QR, expected_qr)
+  for (column in c("base", "resp", "age")) {
+    qr_data <- make_qr_data()
+    qr_data[[column]][2] <- NA
+    expected_qr <- complete_qr
+    expected_qr[2] <- NA
+    expect_warning(
+      result <- run_qr_baseline_endpoint(qr_data),
+      regexp = paste0("1 of 4 observation.*QR is NA.*`", column, "`.*row 2"),
+      info = column)
+    expect_equal(result$QR, expected_qr, info = column)
+    expect_equal(nrow(result), 4, info = column)
+  }
+})
+
+test_that("QRB-08: missing values in several subjects and columns are counted per column (fixed defect D9)", {
+  qr_data <- make_qr_data()
+  qr_data$base[1] <- NA
+  qr_data$age[c(1, 3)] <- NA
+  expect_warning(
+    result <- run_qr_baseline_endpoint(qr_data),
+    regexp = "2 of 4.*baseline AUC \\(`base`\\) missing in 1, age at baseline \\(`age`\\) missing in 2.*row 1, row 3")
+  expect_equal(is.na(result$QR), c(TRUE, FALSE, TRUE, FALSE))
+})
+
+test_that("QRB-09: when all but one subject is missing age, the remaining prediction is not reused for the others (fixed defect D9)", {
+  # Previously model.matrix() dropped the incomplete rows, leaving one fitted value, which was then
+  # silently recycled to every row.
+  qr_data <- make_qr_data()
+  qr_data$age[2:4] <- NA
+  expect_warning(result <- run_qr_baseline_endpoint(qr_data), regexp = "3 of 4")
+  expect_equal(is.na(result$lm_placebo_estimates), c(FALSE, TRUE, TRUE, TRUE))
+  expect_equal(is.na(result$QR), c(FALSE, TRUE, TRUE, TRUE))
+  expect_equal(result$QR[1], run_qr_baseline_endpoint(make_qr_data())$QR[1])
+})
+
+test_that("QRB-10: complete data gives no warning", {
+  expect_no_warning(run_qr_baseline_endpoint(make_qr_data()))
 })
 
 test_that("QRB-07 [known defect D10]: an incomplete stored model is reported, not returned as silent NA", {

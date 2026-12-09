@@ -20,6 +20,9 @@
 #' @param mean_auc_response_col character, the name of the column containing mean AUC at the
 #'   response timepoint.
 #' @param age_at_baseline_col character, the name of the column containing age at baseline.
+#' @details A subject missing any of baseline AUC, response AUC or age has a QR of \code{NA} and is
+#'   left out of the plots and the returned plot data, with a warning listing how many values are
+#'   missing in each column and the IDs of the subjects left out. Other subjects are unaffected.
 #' @param QR_prediction_levels character vector, the prediction interval levels to compute and
 #'   plot. Must be a subset of \code{c("55", "60", "65", "70", "80", "90", "95")}. A subject
 #'   is classified as a responder at a given level if the lower bound of their QR prediction
@@ -135,17 +138,10 @@ make_QR_prediction_intervals <- function(data_to_add_QR_values_to,
   sigma_hat      <- selected_model$sigma_hat
   
   # ── Compute fitted placebo values and SE ─────────────────────────────────────
-  design_matrix <- model.matrix(
-    ~ log_mean_AUC_baseline + Age_At_Screening,
-    data = data_to_add_QR_values_to %>%
-      dplyr::transmute(
-        log_mean_AUC_baseline = log(.data[[mean_auc_baseline_col]] + 1),
-        log_mean_AUC_response = log(.data[[mean_auc_response_col]] + 1),
-        Age_At_Screening      = .data[[age_at_baseline_col]]
-      )
-  )
-  fitted_placebo_vals <- as.numeric(design_matrix %*% coefs)
-  
+  # Fitted placebo values; NA where baseline AUC or age is missing
+  fitted_placebo_vals <- calc_QR_placebo_estimates(
+    data_to_add_QR_values_to, coefs, mean_auc_baseline_col, age_at_baseline_col)
+
   QR_dat <- data_to_add_QR_values_to %>%
     dplyr::mutate(
       log_mean_AUC_baseline = log(.data[[mean_auc_baseline_col]] + 1),
@@ -162,6 +158,15 @@ make_QR_prediction_intervals <- function(data_to_add_QR_values_to,
   if (nrow(QR_dat) == 0) {
     stop("No data remained after filtering. Check study_label or input data.")
   }
+
+  # A missing baseline AUC, response AUC or age gives NA QR, so that subject is left out of the
+  # plots (by the finite-value filter below); say so. Checked after the study filter, so only
+  # subjects that would otherwise be plotted are reported.
+  warn_missing_QR_inputs(
+    QR_dat, mean_auc_baseline_col, mean_auc_response_col, age_at_baseline_col,
+    function_name = "make_QR_prediction_intervals",
+    observation_labels = QR_dat$ID,
+    consequence = "their QR is NA and they are left out of the plots and plot data")
   
   # ── Build one row per (patient × QR level) ────────────────────────────────────
   plot_dat <- purrr::map_dfr(names(z_values), function(nm) {

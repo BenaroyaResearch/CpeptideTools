@@ -46,6 +46,13 @@
 * `convert_Cpeptide_units()` now warns when `test_minutes` is given but neither unit is per minute,
   since it is not used; the warning also notes a value below 120 as non-standard. Previously it was
   silently ignored.
+* `calc_QR_for_baseline_and_endpoint()` and `make_QR_prediction_intervals()` now handle a missing
+  baseline AUC, response AUC or age: that subject's QR is `NA` (and `make_QR_prediction_intervals()`
+  leaves it out of the plots), with a warning giving the number missing in each column and the rows
+  or IDs affected. Other subjects are unaffected. Previously a missing baseline AUC or age stopped
+  the function with "`lm_placebo_estimates` must be size ... not ...", and if all but one subject
+  was missing one, the remaining subject's placebo estimate was silently reused for every subject,
+  giving wrong QR values. A missing response AUC already gave `NA` QR, but with no warning.
 * `prev_visit_at_threshold()` with `sort_column = NULL` now uses the rows in the order given, as
   documented. Previously it failed with "argument is of length zero".
 

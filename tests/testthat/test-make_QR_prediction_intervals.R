@@ -141,13 +141,28 @@ test_that("QPI-11: PDF and PNG files are written and no graphics device is left 
   expect_equal(count_open_devices(), devices_before)
 })
 
-test_that("QPI-12 [known defect D9]: a subject with missing baseline AUC is dropped and the rest are plotted", {
+test_that("QPI-12: a subject missing baseline AUC, response AUC or age is left out of the plots, with a warning naming it (fixed defect D9)", {
   local_null_device()
-  qr_data <- make_qr_data()
-  qr_data$base[2] <- NA
-  result <- run_qr_prediction_intervals(qr_data)
-  expect_equal(nrow(result$plot_data), 3 * 3)
-  expect_false("p2" %in% result$plot_data$ID)
+  for (column in c("base", "resp", "age")) {
+    qr_data <- make_qr_data()
+    qr_data[[column]][2] <- NA
+    expect_warning(
+      result <- run_qr_prediction_intervals(qr_data),
+      regexp = paste0("1 of 4 observation.*left out of the plots.*`", column, "`.*Affected: p2\\."),
+      info = column)
+    expect_equal(nrow(result$plot_data), 3 * 3, info = column)
+    expect_false("p2" %in% result$plot_data$ID, info = column)
+  }
+})
+
+test_that("QPI-15: the missing-value warning reports only subjects in the selected study", {
+  local_null_device()
+  qr_data <- make_two_study_qr_data()
+  qr_data$age[3] <- NA   # p3 is in study S2
+  expect_no_warning(run_qr_prediction_intervals(qr_data, study_label = "S1"))
+  expect_warning(
+    run_qr_prediction_intervals(qr_data, study_label = "S2"),
+    regexp = "1 of 2 .*Affected: p3\\.")
 })
 
 test_that("QPI-13 [known defect D17]: two study labels either plot both studies completely or give an error", {

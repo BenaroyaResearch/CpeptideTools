@@ -48,3 +48,8 @@ under placebo, suggesting a treatment effect. The placebo trajectory is estimate
 a pre-fitted linear model stored in the package's internal \code{base_QR_models_minimal} 
 object, selected by the combination of baseline visit and response timepoint.
 }
+\details{
+A subject missing any of baseline AUC, response AUC or age gets a QR of \code{NA}, and the
+  function gives a warning listing how many values are missing in each column and which rows are
+  affected. Other subjects are unaffected.
+}

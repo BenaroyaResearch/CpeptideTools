@@ -103,3 +103,8 @@ above zero are classified as responders, indicating their response exceeds place
 Plots can be stratified by study and prediction interval level, and optionally saved to PDF
 or PNG files.
 }
+\details{
+A subject missing any of baseline AUC, response AUC or age has a QR of \code{NA} and is
+  left out of the plots and the returned plot data, with a warning listing how many values are
+  missing in each column and the IDs of the subjects left out. Other subjects are unaffected.
+}
