@@ -7,18 +7,21 @@
 prev_visit_at_threshold(
   cpeptide_auc_data, threshold,
   identifier_colname = "subject", sort_colname = "visit",
-  auc_colname = "auc")
+  auc_colname = "auc",
+  tolerance = sqrt(.Machine$double.eps) * abs(threshold))
 }
 \arguments{
 \item{cpeptide_auc_data}{data frame containing the C-peptide data. Should contain a unique subject identifer, a column for sorting visits, and the C-peptide AUC data. Each row should be a single visit.}
 
-\item{threshold}{numeric, the threshold C-peptide AUC value. Values at or below this level will be treated as sub-threshold.}
+\item{threshold}{numeric, a single number: the threshold C-peptide AUC value. Values at or below this level (allowing for \code{tolerance}) will be treated as sub-threshold.}
 
 \item{identifier_colname}{character or numeric, the column containing the subject identifiers. By default it uses "subject".}
 
 \item{sort_colname}{character or numeric, the column on which each subject's visits should be sorted. This should be either numeric, date, or character that will be sorted consistently by dplyr::arrange(). If set to NULL, rows for each subject will be assumed to be in the desired order. By default it uses "visit".}
 
 \item{auc_colname}{character or numeric, the column containing the C-peptide AUC values. By default it uses "auc".}
+
+\item{tolerance}{numeric, a single number of 0 or more: how far above \code{threshold} an AUC value may be and still count as at the threshold, i.e. a value is sub-threshold if it is at most \code{threshold + tolerance}. The default, \code{sqrt(.Machine$double.eps) * abs(threshold)} (about 1.5e-8 of the threshold), absorbs floating-point error only: an AUC at the detection limit, computed by a different route from the threshold (e.g. from timepoint values converted one at a time), can differ from it in the last digits of the stored number. It does not cover values that were rounded in the source data; for those, set \code{tolerance} to the size of the rounding (e.g. \code{tolerance = 2e-6}). Use \code{tolerance = 0} for an exact comparison.}
 }
 \value{
 a logical vector, with each element corresponding to a row of the input data frame; contains TRUE if the subject already had C-peptide AUC at or below the threshold at prior visits, and FALSE otherwise.
@@ -34,4 +37,7 @@ function takes a data frame of C-peptide values, with subject identifiers and a 
 column on which to sort the visits. Note that visits will be sorted blindly, so character visit
 names (e.g. Day 1, Week 1, Month 2) should be used with EXTREME CAUTION! Numeric, date, or
 factor visit values are strongly preferred.
+}
+\details{
+An AUC value just above \code{threshold + tolerance}, but within 0.1\% of the threshold above it, may be a detection-limit value that was rounded in the source data. If any such value would affect the result (i.e. it is not the subject's last visit), the function gives a warning with the number of values, how far above the threshold they are, and a \code{tolerance} that would cover them. Such values are still treated as above the threshold.
 }

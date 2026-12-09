@@ -116,6 +116,17 @@
   now an error naming the argument and listing the data's columns. Previously an out-of-range
   number gave an unrelated message (for example "May not be NA"). In `calc_AUC()` with wide input,
   `pep_colname` is a name prefix and must be text; the help page now says so.
+* `prev_visit_at_threshold()` now allows for floating-point error when comparing AUC values with
+  `threshold`, through a new `tolerance` argument (default `sqrt(.Machine$double.eps) *
+  abs(threshold)`, about 1.5e-8 of the threshold). Previously the comparison was exact, so an AUC at
+  the detection limit computed by a different route from the threshold (e.g. from timepoint values
+  converted one at a time) could be a few units in the last digit above it, and later visits were
+  silently not flagged. This changes results for such visits. Values rounded in the source data
+  need a larger `tolerance`, which the help page explains. AUC values beyond the tolerance but
+  within 0.1% of the threshold now give a warning suggesting a `tolerance` that would cover them.
+* `prev_visit_at_threshold()` now requires `threshold` to be a single number. Previously a text
+  threshold was compared alphabetically (e.g. `"0.5"`), giving wrong flags without a warning, and a
+  vector was recycled.
 * `prev_visit_at_threshold()` with `sort_column = NULL` now uses the rows in the order given, as
   documented. Previously it failed with "argument is of length zero".
 
