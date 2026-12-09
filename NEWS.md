@@ -11,6 +11,18 @@
 
 ## Deprecated
 
+* Column arguments are now consistently named with the suffix `_colname`. The old names still work
+  for now, with a deprecation warning; giving both the old and new name is an error.
+  * `calc_Cpeptide_rates()`: `identifier_column`, `time_column`, `auc_column`, `group_column`
+    became `identifier_colname`, `time_colname`, `auc_colname`, `group_colname`. `group_colname`
+    now defaults to `NULL` rather than having no default.
+  * `prev_visit_at_threshold()`: `identifier_column`, `sort_column`, `auc_column` became
+    `identifier_colname`, `sort_colname`, `auc_colname`.
+  * `calc_QR_for_baseline_and_endpoint()` and `make_QR_prediction_intervals()`:
+    `mean_auc_baseline_col`, `mean_auc_response_col`, `age_at_baseline_col` became
+    `mean_auc_baseline_colname`, `mean_auc_response_colname`, `age_at_baseline_colname`.
+  * The new `plot_test_curves_by_subject()` uses `subject_colname`, `visit_colname`,
+    `timepoint_colname` and `value_colname`.
 * `plot_ogtt_curves_per_patient()` is deprecated in favor of `plot_test_curves_by_subject()`, and
   now gives a deprecation warning. Its behavior is otherwise unchanged.
 

@@ -1,7 +1,7 @@
 # Fit only the "independent" model and return the rates table, ordered to match `subject_ids`.
 get_independent_rates <- function(rates_data, subject_ids, ...) {
   rates <- calc_Cpeptide_rates(
-    rates_data, model_type = "independent", time_column = "day", ...)$independent$rates
+    rates_data, model_type = "independent", time_colname = "day", ...)$independent$rates
   rates[match(as.character(subject_ids), as.character(rates$subject)), ]
 }
 
@@ -18,7 +18,7 @@ test_that("RAT-01: exact slopes and intercepts are recovered from perfectly line
 })
 
 test_that("RAT-02: the result is a list per model type, each with a model and a rates table", {
-  result <- calc_Cpeptide_rates(make_rates_linear(), model_type = "independent", time_column = "day")
+  result <- calc_Cpeptide_rates(make_rates_linear(), model_type = "independent", time_colname = "day")
   expect_named(result, "independent")
   expect_named(result$independent, c("model", "rates"))
   expect_s3_class(result$independent$model, "lm")
@@ -87,7 +87,7 @@ test_that("RAT-16: rates follow the subject, whatever the order of rows or facto
   rates <- get_independent_rates(rates_data, subject_ids)
   expect_linear_rates_recovered(rates)
   expect_false("unused" %in% as.character(
-    calc_Cpeptide_rates(rates_data, model_type = "independent", time_column = "day")$independent$rates$subject))
+    calc_Cpeptide_rates(rates_data, model_type = "independent", time_colname = "day")$independent$rates$subject))
 })
 
 test_that("RAT-17: a single-visit subject whose identifier is contained in another's gets NA, not the other's rates", {
@@ -103,7 +103,7 @@ test_that("RAT-17: a single-visit subject whose identifier is contained in anoth
 test_that("RAT-15: columns can be given by number", {
   rates <- calc_Cpeptide_rates(
     make_rates_linear(), model_type = "independent",
-    identifier_column = 1, time_column = 2, auc_column = 3)$independent$rates
+    identifier_colname = 1, time_colname = 2, auc_colname = 3)$independent$rates
   expect_linear_rates_recovered(rates[match(c("A", "B", "C"), rates$subject), ])
 })
 
@@ -112,7 +112,7 @@ test_that("RAT-15: columns can be given by number", {
 test_that("RAT-09: 'random_effect' slopes match a direct lme4 fit on the same data", {
   rates_simulated <- make_rates_simulated()
   rates <- calc_Cpeptide_rates(
-    rates_simulated, model_type = "random_effect", time_column = "day")$random_effect$rates
+    rates_simulated, model_type = "random_effect", time_colname = "day")$random_effect$rates
 
   # the function divides time by its standard deviation before fitting, then converts slopes back
   day_sd <- sd(rates_simulated$day)
@@ -135,7 +135,7 @@ test_that("RAT-09: 'random_effect' slopes match a direct lme4 fit on the same da
 test_that("RAT-10: 'random_effect' slopes track the simulated slopes", {
   rates_simulated <- make_rates_simulated()
   rates <- calc_Cpeptide_rates(
-    rates_simulated, model_type = "random_effect", time_column = "day")$random_effect$rates
+    rates_simulated, model_type = "random_effect", time_colname = "day")$random_effect$rates
 
   true_slopes <- rates_simulated$true_slope[match(rates$subject, rates_simulated$subject)]
   expect_gt(cor(rates$slope, true_slopes), 0.9)
@@ -145,7 +145,7 @@ test_that("RAT-11: 'grouped_random_effect' reports the group and separates the g
   rates_simulated <- make_rates_simulated()
   rates <- calc_Cpeptide_rates(
     rates_simulated, model_type = "grouped_random_effect",
-    time_column = "day", group_column = "arm")$grouped_random_effect$rates
+    time_colname = "day", group_colname = "arm")$grouped_random_effect$rates
 
   expect_named(rates, c("subject", "arm", "slope", "intercept"))
   expect_equal(nrow(rates), 30)
@@ -158,29 +158,29 @@ test_that("RAT-11: 'grouped_random_effect' reports the group and separates the g
 })
 
 test_that("RAT-12: the default fits the independent and random effect models", {
-  result <- calc_Cpeptide_rates(make_rates_simulated(), time_column = "day")
+  result <- calc_Cpeptide_rates(make_rates_simulated(), time_colname = "day")
   expect_named(result, c("independent", "random_effect"))
   expect_s4_class(result$random_effect$model, "lmerMod")
 })
 
 # ---- argument checks ----------------------------------------------------------------------------
 
-test_that("RAT-13: 'grouped_random_effect' without a valid group_column is an informative error (fixed defect D12)", {
+test_that("RAT-13: 'grouped_random_effect' without a valid group_colname is an informative error (fixed defect D12)", {
   expect_error(
     calc_Cpeptide_rates(
-      make_rates_simulated(), model_type = "grouped_random_effect", time_column = "day"),
-    regexp = "grouped_random_effect.*needs `group_column`")
+      make_rates_simulated(), model_type = "grouped_random_effect", time_colname = "day"),
+    regexp = "grouped_random_effect.*needs `group_colname`")
   expect_error(
     calc_Cpeptide_rates(
-      make_rates_simulated(), model_type = "grouped_random_effect", time_column = "day",
-      group_column = "treatment_arm"),
-    regexp = "`group_column` is \"treatment_arm\", which is not a column.*Columns of")
-  # group_column is not needed by the other models
+      make_rates_simulated(), model_type = "grouped_random_effect", time_colname = "day",
+      group_colname = "treatment_arm"),
+    regexp = "`group_colname` is \"treatment_arm\", which is not a column.*Columns of")
+  # group_colname is not needed by the other models
   expect_no_error(
-    calc_Cpeptide_rates(make_rates_linear(), model_type = "independent", time_column = "day"))
+    calc_Cpeptide_rates(make_rates_linear(), model_type = "independent", time_colname = "day"))
 })
 
 test_that("RAT-14: an unrecognized model_type is an error", {
   expect_error(
-    calc_Cpeptide_rates(make_rates_linear(), model_type = "bayesian", time_column = "day"))
+    calc_Cpeptide_rates(make_rates_linear(), model_type = "bayesian", time_colname = "day"))
 })

@@ -27,10 +27,10 @@
 #'   data (currently a baseline of 365 days with a response 90 days later); choosing one, or one
 #'   without the residual standard deviation the prediction intervals need, is an error listing
 #'   the combinations available.
-#' @param mean_auc_baseline_col character, the name of the column containing mean AUC at baseline.
-#' @param mean_auc_response_col character, the name of the column containing mean AUC at the
+#' @param mean_auc_baseline_colname character, the name of the column containing mean AUC at baseline.
+#' @param mean_auc_response_colname character, the name of the column containing mean AUC at the
 #'   response timepoint.
-#' @param age_at_baseline_col character, the name of the column containing age at baseline.
+#' @param age_at_baseline_colname character, the name of the column containing age at baseline.
 #' @details A subject missing any of baseline AUC, response AUC or age has a QR of \code{NA} and is
 #'   left out of the plots and the returned plot data, with a warning listing how many values are
 #'   missing in each column and the IDs of the subjects left out. Other subjects are unaffected.
@@ -76,9 +76,9 @@
 #'   data_to_add_QR_values_to,
 #'   current_response_time,
 #'   baseline_date,
-#'   mean_auc_baseline_col,
-#'   mean_auc_response_col,
-#'   age_at_baseline_col,
+#'   mean_auc_baseline_colname,
+#'   mean_auc_response_colname,
+#'   age_at_baseline_colname,
 #'   QR_prediction_levels = c("65", "80", "95"),
 #'   groups_to_plot       = c("Active", "Placebo"),
 #'   study_label          = NULL,
@@ -96,9 +96,9 @@
 make_QR_prediction_intervals <- function(data_to_add_QR_values_to,
                                          current_response_time,
                                          baseline_date,
-                                         mean_auc_baseline_col,
-                                         mean_auc_response_col,
-                                         age_at_baseline_col,
+                                         mean_auc_baseline_colname,
+                                         mean_auc_response_colname,
+                                         age_at_baseline_colname,
                                          QR_prediction_levels = c("65", "80", "95"),
                                          groups_to_plot       = c("Active", "Placebo"),
                                          study_label          = NULL,
@@ -112,8 +112,23 @@ make_QR_prediction_intervals <- function(data_to_add_QR_values_to,
                                          png_prefix           = NULL,
                                          png_units            = "in",
                                          png_dpi              = 300,
-                                         show_sd              = TRUE) {
+                                         show_sd              = TRUE,
+                                         # deprecated names, kept for now
+                                         mean_auc_baseline_col = NULL,
+                                         mean_auc_response_col = NULL,
+                                         age_at_baseline_col   = NULL) {
   
+  # accept the deprecated argument names (before the rename to _colname), with a warning
+  mean_auc_baseline_colname <- resolve_renamed_argument(
+    mean_auc_baseline_colname, !missing(mean_auc_baseline_colname), mean_auc_baseline_col, !missing(mean_auc_baseline_col),
+    "mean_auc_baseline_colname", "mean_auc_baseline_col", "make_QR_prediction_intervals")
+  mean_auc_response_colname <- resolve_renamed_argument(
+    mean_auc_response_colname, !missing(mean_auc_response_colname), mean_auc_response_col, !missing(mean_auc_response_col),
+    "mean_auc_response_colname", "mean_auc_response_col", "make_QR_prediction_intervals")
+  age_at_baseline_colname <- resolve_renamed_argument(
+    age_at_baseline_colname, !missing(age_at_baseline_colname), age_at_baseline_col, !missing(age_at_baseline_col),
+    "age_at_baseline_colname", "age_at_baseline_col", "make_QR_prediction_intervals")
+
   # ── Input validation ─────────────────────────────────────────────────────────
   all_qr_levels <- c("95", "90", "80", "70", "65", "60", "55")
   if (!all(QR_prediction_levels %in% all_qr_levels)) {
@@ -151,12 +166,12 @@ make_QR_prediction_intervals <- function(data_to_add_QR_values_to,
   # ── Compute fitted placebo values and SE ─────────────────────────────────────
   # Fitted placebo values; NA where baseline AUC or age is missing
   fitted_placebo_vals <- calc_QR_placebo_estimates(
-    data_to_add_QR_values_to, coefs, mean_auc_baseline_col, age_at_baseline_col)
+    data_to_add_QR_values_to, coefs, mean_auc_baseline_colname, age_at_baseline_colname)
 
   QR_dat <- data_to_add_QR_values_to %>%
     dplyr::mutate(
-      log_mean_AUC_baseline = log(.data[[mean_auc_baseline_col]] + 1),
-      log_mean_AUC_response = log(.data[[mean_auc_response_col]] + 1),
+      log_mean_AUC_baseline = log(.data[[mean_auc_baseline_colname]] + 1),
+      log_mean_AUC_response = log(.data[[mean_auc_response_colname]] + 1),
       lm_placebo_estimates  = fitted_placebo_vals,
       lm_estimated_te       = log_mean_AUC_response - lm_placebo_estimates,
       lm_estimated_te_se    = sigma_hat
@@ -174,7 +189,7 @@ make_QR_prediction_intervals <- function(data_to_add_QR_values_to,
   # plots (by the finite-value filter below); say so. Checked after the study filter, so only
   # subjects that would otherwise be plotted are reported.
   warn_missing_QR_inputs(
-    QR_dat, mean_auc_baseline_col, mean_auc_response_col, age_at_baseline_col,
+    QR_dat, mean_auc_baseline_colname, mean_auc_response_colname, age_at_baseline_colname,
     function_name = "make_QR_prediction_intervals",
     observation_labels = QR_dat$ID,
     consequence = "their QR is NA and they are left out of the plots and plot data")

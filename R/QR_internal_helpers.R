@@ -6,9 +6,9 @@
 # model.matrix() drops rows with a missing baseline AUC or age, so its output no longer lined up
 # with the rows of `data` (defect D9). Plain arithmetic keeps every row, giving NA where an input
 # is missing.
-calc_QR_placebo_estimates <- function(data, coefs, mean_auc_baseline_col, age_at_baseline_col) {
-  log_mean_AUC_baseline <- log(data[[mean_auc_baseline_col]] + 1)
-  age_at_baseline <- data[[age_at_baseline_col]]
+calc_QR_placebo_estimates <- function(data, coefs, mean_auc_baseline_colname, age_at_baseline_colname) {
+  log_mean_AUC_baseline <- log(data[[mean_auc_baseline_colname]] + 1)
+  age_at_baseline <- data[[age_at_baseline_colname]]
 
   coefs[["(Intercept)"]] +
     coefs[["log_mean_AUC_baseline"]] * log_mean_AUC_baseline +
@@ -20,13 +20,13 @@ calc_QR_placebo_estimates <- function(data, coefs, mean_auc_baseline_col, age_at
 #   function_name: name of the calling function, to start the warning
 #   observation_labels: labels used to list the affected rows (row numbers or subject IDs)
 #   consequence: what happens to those rows, e.g. "their QR is NA"
-warn_missing_QR_inputs <- function(data, mean_auc_baseline_col, mean_auc_response_col,
-                                   age_at_baseline_col, function_name, observation_labels,
+warn_missing_QR_inputs <- function(data, mean_auc_baseline_colname, mean_auc_response_colname,
+                                   age_at_baseline_colname, function_name, observation_labels,
                                    consequence) {
   input_columns <- c(
-    "baseline AUC" = mean_auc_baseline_col,
-    "response AUC" = mean_auc_response_col,
-    "age at baseline" = age_at_baseline_col)
+    "baseline AUC" = mean_auc_baseline_colname,
+    "response AUC" = mean_auc_response_colname,
+    "age at baseline" = age_at_baseline_colname)
   missing_by_column <- vapply(input_columns, function(column) is.na(data[[column]]),
                               logical(nrow(data)))
   # vapply returns a vector rather than a matrix when there is a single row

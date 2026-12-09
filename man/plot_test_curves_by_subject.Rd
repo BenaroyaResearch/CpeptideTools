@@ -7,10 +7,10 @@
 plot_test_curves_by_subject(
   data,
   input_format      = "long",
-  subject_column    = "subject",
-  visit_column      = "visit",
-  timepoint_column  = "timepoint",
-  value_column      = "value",
+  subject_colname    = "subject",
+  visit_colname      = "visit",
+  timepoint_colname  = "timepoint",
+  value_colname      = "value",
   subjects_per_page = 12,
   subject_order     = "random",
   seed              = 1,
@@ -28,20 +28,20 @@ before plotting.}
 \item{input_format}{character, the layout of \code{data}. "long" (default) has one row per
 subject, visit and timepoint, with the timepoint and value in their own columns. "wide" has
 one row per subject and visit, with each timepoint in its own column, named with the prefix
-given in \code{value_column} (see \code{value_column}).}
+given in \code{value_colname} (see \code{value_colname}).}
 
-\item{subject_column}{character or numeric, the name or number of the column containing the
+\item{subject_colname}{character or numeric, the name or number of the column containing the
 subject identifiers. Defaults to "subject".}
 
-\item{visit_column}{character or numeric, the name or number of the column identifying each
+\item{visit_colname}{character or numeric, the name or number of the column identifying each
 visit (one test per subject per visit): a date, a number such as study day, or a label.
 Defaults to "visit".}
 
-\item{timepoint_column}{character or numeric, the name or number of the column containing the
+\item{timepoint_colname}{character or numeric, the name or number of the column containing the
 minutes within the test (e.g. 0, 15, 30, ..., 120). Used only if \code{input_format} is
 "long". Defaults to "timepoint".}
 
-\item{value_column}{character or numeric. If \code{input_format} is "long", the name or number
+\item{value_colname}{character or numeric. If \code{input_format} is "long", the name or number
 of the column containing the measured values. If "wide", the text prefix of the timepoint
 column names: a timepoint column is named exactly the prefix, an optional separator, and the
 minute value, as in \code{\link{calc_AUC}}; a separator ("_", ".", "-" or "m") means minutes
@@ -84,9 +84,9 @@ curves, one panel per subject, with one curve per visit. Subjects are divided ac
 for legibility, and the plots are returned and, optionally, written to a multi-page PDF.
 }
 \details{
-Curves are colored by visit. If \code{visit_column} holds dates or numbers (e.g. study day),
+Curves are colored by visit. If \code{visit_colname} holds dates or numbers (e.g. study day),
 the color shows the time since the subject's first visit (in days for dates; in the units of
-\code{visit_column} for numbers). If it holds text or a factor (e.g. "baseline", "12 months"),
+\code{visit_colname} for numbers). If it holds text or a factor (e.g. "baseline", "12 months"),
 each visit gets its own color.
 
 Rows with a missing subject, visit, timepoint or value are dropped, with a message giving the

@@ -3,9 +3,9 @@ run_qr_baseline_endpoint <- function(qr_data, endpoint = "365", baseline = "0") 
     qr_data,
     current_response_time = endpoint,
     baseline_date         = baseline,
-    mean_auc_baseline_col = "base",
-    mean_auc_response_col = "resp",
-    age_at_baseline_col   = "age")
+    mean_auc_baseline_colname = "base",
+    mean_auc_response_colname = "resp",
+    age_at_baseline_colname   = "age")
 }
 
 test_that("QRB-01: QR equals observed log AUC minus the stored model's prediction", {

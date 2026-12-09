@@ -6,19 +6,19 @@
 \usage{
 prev_visit_at_threshold(
   cpeptide_auc_data, threshold,
-  identifier_column = "subject", sort_column = "visit",
-  auc_column = "auc")
+  identifier_colname = "subject", sort_colname = "visit",
+  auc_colname = "auc")
 }
 \arguments{
 \item{cpeptide_auc_data}{data frame containing the C-peptide data. Should contain a unique subject identifer, a column for sorting visits, and the C-peptide AUC data. Each row should be a single visit.}
 
 \item{threshold}{numeric, the threshold C-peptide AUC value. Values at or below this level will be treated as sub-threshold.}
 
-\item{identifier_column}{character or numeric, the column containing the subject identifiers. By default it uses "subject".}
+\item{identifier_colname}{character or numeric, the column containing the subject identifiers. By default it uses "subject".}
 
-\item{sort_column}{character or numeric, the column on which each subject's visits should be sorted. This should be either numeric, date, or character that will be sorted consistently by dplyr::arrange(). If set to NULL, rows for each subject will be assumed to be in the desired order. By default it uses "visit".}
+\item{sort_colname}{character or numeric, the column on which each subject's visits should be sorted. This should be either numeric, date, or character that will be sorted consistently by dplyr::arrange(). If set to NULL, rows for each subject will be assumed to be in the desired order. By default it uses "visit".}
 
-\item{auc_column}{character or numeric, the column containing the C-peptide AUC values. By default it uses "auc".}
+\item{auc_colname}{character or numeric, the column containing the C-peptide AUC values. By default it uses "auc".}
 }
 \value{
 a logical vector, with each element corresponding to a row of the input data frame; contains TRUE if the subject already had C-peptide AUC at or below the threshold at prior visits, and FALSE otherwise.

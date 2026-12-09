@@ -24,11 +24,11 @@
 #'   Some combinations of baseline and response time could not be fully estimated for lack of
 #'   data (currently a baseline of 365 days with a response 90 days later); choosing one is an
 #'   error listing the combinations available.
-#' @param mean_auc_baseline_col character, the name of the column in \code{data_to_add_QR_values_to}
+#' @param mean_auc_baseline_colname character, the name of the column in \code{data_to_add_QR_values_to}
 #'   containing the mean AUC value at baseline.
-#' @param mean_auc_response_col character, the name of the column in \code{data_to_add_QR_values_to}
+#' @param mean_auc_response_colname character, the name of the column in \code{data_to_add_QR_values_to}
 #'   containing the mean AUC value at the response timepoint.
-#' @param age_at_baseline_col character, the name of the column in \code{data_to_add_QR_values_to}
+#' @param age_at_baseline_colname character, the name of the column in \code{data_to_add_QR_values_to}
 #'   containing the subject's age at baseline.
 #' @details A subject missing any of baseline AUC, response AUC or age gets a QR of \code{NA}, and the
 #'   function gives a warning listing how many values are missing in each column and which rows are
@@ -47,36 +47,51 @@
 #'   data_to_add_QR_values_to,
 #'   current_response_time,
 #'   baseline_date,
-#'   mean_auc_baseline_col,
-#'   mean_auc_response_col,
-#'   age_at_baseline_col)
+#'   mean_auc_baseline_colname,
+#'   mean_auc_response_colname,
+#'   age_at_baseline_colname)
 #' @export
 calc_QR_for_baseline_and_endpoint <- function(data_to_add_QR_values_to,
                                               current_response_time,
                                               baseline_date,
-                                              mean_auc_baseline_col,
-                                              mean_auc_response_col,
-                                              age_at_baseline_col) {
+                                              mean_auc_baseline_colname,
+                                              mean_auc_response_colname,
+                                              age_at_baseline_colname,
+                                              # deprecated names, kept for now
+                                              mean_auc_baseline_col = NULL,
+                                              mean_auc_response_col = NULL,
+                                              age_at_baseline_col = NULL) {
   
+  # accept the deprecated argument names (before the rename to _colname), with a warning
+  mean_auc_baseline_colname <- resolve_renamed_argument(
+    mean_auc_baseline_colname, !missing(mean_auc_baseline_colname), mean_auc_baseline_col, !missing(mean_auc_baseline_col),
+    "mean_auc_baseline_colname", "mean_auc_baseline_col", "calc_QR_for_baseline_and_endpoint")
+  mean_auc_response_colname <- resolve_renamed_argument(
+    mean_auc_response_colname, !missing(mean_auc_response_colname), mean_auc_response_col, !missing(mean_auc_response_col),
+    "mean_auc_response_colname", "mean_auc_response_col", "calc_QR_for_baseline_and_endpoint")
+  age_at_baseline_colname <- resolve_renamed_argument(
+    age_at_baseline_colname, !missing(age_at_baseline_colname), age_at_baseline_col, !missing(age_at_baseline_col),
+    "age_at_baseline_colname", "age_at_baseline_col", "calc_QR_for_baseline_and_endpoint")
+
   # baseline_date and current_response_time may be given as days or as text such as "6 months"
   selected_model <- select_QR_model(baseline_date, current_response_time)
   coefs          <- selected_model$coef
   
   # Fitted placebo values; NA where baseline AUC or age is missing
   fitted_placebo_vals <- calc_QR_placebo_estimates(
-    data_to_add_QR_values_to, coefs, mean_auc_baseline_col, age_at_baseline_col)
+    data_to_add_QR_values_to, coefs, mean_auc_baseline_colname, age_at_baseline_colname)
 
   # A missing baseline AUC, response AUC or age gives NA QR for that row; say so
   warn_missing_QR_inputs(
-    data_to_add_QR_values_to, mean_auc_baseline_col, mean_auc_response_col, age_at_baseline_col,
+    data_to_add_QR_values_to, mean_auc_baseline_colname, mean_auc_response_colname, age_at_baseline_colname,
     function_name = "calc_QR_for_baseline_and_endpoint",
     observation_labels = paste("row", seq_len(nrow(data_to_add_QR_values_to))),
     consequence = "their QR is NA")
 
   data_to_add_QR_values_to %>%
     dplyr::mutate(
-      log_mean_AUC_baseline = log(.data[[mean_auc_baseline_col]] + 1),
-      log_mean_AUC_response = log(.data[[mean_auc_response_col]] + 1),
+      log_mean_AUC_baseline = log(.data[[mean_auc_baseline_colname]] + 1),
+      log_mean_AUC_response = log(.data[[mean_auc_response_colname]] + 1),
       lm_placebo_estimates  = fitted_placebo_vals,
       QR                    = log_mean_AUC_response - lm_placebo_estimates
     )

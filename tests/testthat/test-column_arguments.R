@@ -38,11 +38,11 @@ column_argument_cases <- list(
   prev_visit_at_threshold = list(
     run = function(column_arguments) do.call(prev_visit_at_threshold, c(list(cpeptide_auc_data = make_visits(), threshold = 0.1), column_arguments)),
     data = function() make_visits(),
-    columns = list(identifier_column = "subject", sort_column = "visit", auc_column = "auc")),
+    columns = list(identifier_colname = "subject", sort_colname = "visit", auc_colname = "auc")),
   calc_Cpeptide_rates = list(
     run = function(column_arguments) do.call(calc_Cpeptide_rates, c(list(cpeptide_auc_data = make_rates_linear(), model_type = "independent"), column_arguments))$independent$rates,
     data = function() make_rates_linear(),
-    columns = list(identifier_column = "subject", time_column = "day", auc_column = "auc")),
+    columns = list(identifier_colname = "subject", time_colname = "day", auc_colname = "auc")),
   calc_AUC_long = list(
     run = function(column_arguments) do.call(calc_AUC, c(list(input_data = make_mmtt_long(), input_format = "long"), column_arguments)),
     data = function() make_mmtt_long(),

@@ -3,9 +3,9 @@ run_qr_prediction_intervals <- function(qr_data, ...) {
     qr_data,
     current_response_time = "365",
     baseline_date         = "0",
-    mean_auc_baseline_col = "base",
-    mean_auc_response_col = "resp",
-    age_at_baseline_col   = "age",
+    mean_auc_baseline_colname = "base",
+    mean_auc_response_colname = "resp",
+    age_at_baseline_colname   = "age",
     ...)
 }
 

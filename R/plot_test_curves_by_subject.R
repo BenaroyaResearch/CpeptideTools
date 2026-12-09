@@ -4,9 +4,9 @@
 #' curves, one panel per subject, with one curve per visit. Subjects are divided across pages
 #' for legibility, and the plots are returned and, optionally, written to a multi-page PDF.
 #'
-#' Curves are colored by visit. If \code{visit_column} holds dates or numbers (e.g. study day),
+#' Curves are colored by visit. If \code{visit_colname} holds dates or numbers (e.g. study day),
 #' the color shows the time since the subject's first visit (in days for dates; in the units of
-#' \code{visit_column} for numbers). If it holds text or a factor (e.g. "baseline", "12 months"),
+#' \code{visit_colname} for numbers). If it holds text or a factor (e.g. "baseline", "12 months"),
 #' each visit gets its own color.
 #'
 #' Rows with a missing subject, visit, timepoint or value are dropped, with a message giving the
@@ -18,16 +18,16 @@
 #' @param input_format character, the layout of \code{data}. "long" (default) has one row per
 #'   subject, visit and timepoint, with the timepoint and value in their own columns. "wide" has
 #'   one row per subject and visit, with each timepoint in its own column, named with the prefix
-#'   given in \code{value_column} (see \code{value_column}).
-#' @param subject_column character or numeric, the name or number of the column containing the
+#'   given in \code{value_colname} (see \code{value_colname}).
+#' @param subject_colname character or numeric, the name or number of the column containing the
 #'   subject identifiers. Defaults to "subject".
-#' @param visit_column character or numeric, the name or number of the column identifying each
+#' @param visit_colname character or numeric, the name or number of the column identifying each
 #'   visit (one test per subject per visit): a date, a number such as study day, or a label.
 #'   Defaults to "visit".
-#' @param timepoint_column character or numeric, the name or number of the column containing the
+#' @param timepoint_colname character or numeric, the name or number of the column containing the
 #'   minutes within the test (e.g. 0, 15, 30, ..., 120). Used only if \code{input_format} is
 #'   "long". Defaults to "timepoint".
-#' @param value_column character or numeric. If \code{input_format} is "long", the name or number
+#' @param value_colname character or numeric. If \code{input_format} is "long", the name or number
 #'   of the column containing the measured values. If "wide", the text prefix of the timepoint
 #'   column names: a timepoint column is named exactly the prefix, an optional separator, and the
 #'   minute value, as in \code{\link{calc_AUC}}; a separator ("_", ".", "-" or "m") means minutes
@@ -59,10 +59,10 @@
 #' plot_test_curves_by_subject(
 #'   data,
 #'   input_format      = "long",
-#'   subject_column    = "subject",
-#'   visit_column      = "visit",
-#'   timepoint_column  = "timepoint",
-#'   value_column      = "value",
+#'   subject_colname    = "subject",
+#'   visit_colname      = "visit",
+#'   timepoint_colname  = "timepoint",
+#'   value_colname      = "value",
 #'   subjects_per_page = 12,
 #'   subject_order     = "random",
 #'   seed              = 1,
@@ -73,10 +73,10 @@
 #'   pdf_height        = 8)
 plot_test_curves_by_subject <- function(data,
                                         input_format      = "long",
-                                        subject_column    = "subject",
-                                        visit_column      = "visit",
-                                        timepoint_column  = "timepoint",
-                                        value_column      = "value",
+                                        subject_colname    = "subject",
+                                        visit_colname      = "visit",
+                                        timepoint_colname  = "timepoint",
+                                        value_colname      = "value",
                                         subjects_per_page = 12,
                                         subject_order     = "random",
                                         seed              = 1,
@@ -100,40 +100,40 @@ plot_test_curves_by_subject <- function(data,
   checkmate::assert_number(pdf_width, lower = 0)
   checkmate::assert_number(pdf_height, lower = 0)
 
-  subject_column <- resolve_column_name(data, subject_column, "subject_column", "data")
-  visit_column <- resolve_column_name(data, visit_column, "visit_column", "data")
+  subject_colname <- resolve_column_name(data, subject_colname, "subject_colname", "data")
+  visit_colname <- resolve_column_name(data, visit_colname, "visit_colname", "data")
 
   # ── Put the data in one long layout: subject, visit, timepoint, value ───────
   if (input_format == "long") {
-    timepoint_column <- resolve_column_name(data, timepoint_column, "timepoint_column", "data")
-    value_column <- resolve_column_name(data, value_column, "value_column", "data")
+    timepoint_colname <- resolve_column_name(data, timepoint_colname, "timepoint_colname", "data")
+    value_colname <- resolve_column_name(data, value_colname, "value_colname", "data")
     plot_data <- data.frame(
-      subject   = data[[subject_column]],
-      visit     = data[[visit_column]],
-      timepoint = data[[timepoint_column]],
-      value     = data[[value_column]],
+      subject   = data[[subject_colname]],
+      visit     = data[[visit_colname]],
+      timepoint = data[[timepoint_colname]],
+      value     = data[[value_colname]],
       stringsAsFactors = FALSE)
   } else {
-    if (!(is.character(value_column) && length(value_column) == 1 && !is.na(value_column))) {
+    if (!(is.character(value_colname) && length(value_colname) == 1 && !is.na(value_colname))) {
       stop(
-        "With input_format = \"wide\", `value_column` must be the text prefix of the timepoint ",
+        "With input_format = \"wide\", `value_colname` must be the text prefix of the timepoint ",
         "column names (e.g. \"pep\" for columns \"pep0\", \"pep15\", ...), not a column number.",
         call. = FALSE)
     }
     timepoints <- find_timepoint_columns(
-      colnames(data), prefix = value_column, function_name = function_name, check_order = TRUE)
+      colnames(data), prefix = value_colname, function_name = function_name, check_order = TRUE)
     if (nrow(timepoints) == 0) {
       stop(
         "With input_format = \"wide\", ", function_name, " found no timepoint columns named with ",
-        "the prefix '", value_column, "' (from `value_column`), e.g. '", value_column, "0' or '",
-        value_column, "30'. Columns of `data`: ", paste(colnames(data), collapse = ", "), ".",
+        "the prefix '", value_colname, "' (from `value_colname`), e.g. '", value_colname, "0' or '",
+        value_colname, "30'. Columns of `data`: ", paste(colnames(data), collapse = ", "), ".",
         call. = FALSE)
     }
     # one block of rows per timepoint column, stacked
     plot_data <- do.call(rbind, lapply(seq_len(nrow(timepoints)), function(timepoint_index) {
       data.frame(
-        subject   = data[[subject_column]],
-        visit     = data[[visit_column]],
+        subject   = data[[subject_colname]],
+        visit     = data[[visit_colname]],
         timepoint = timepoints$timepoint_val[timepoint_index],
         value     = data[[timepoints$timepoint_col[timepoint_index]]],
         stringsAsFactors = FALSE)
@@ -141,18 +141,18 @@ plot_test_curves_by_subject <- function(data,
   }
 
   if (!is.numeric(plot_data$timepoint)) {
-    stop("`timepoint_column` must contain numbers (minutes within the test).", call. = FALSE)
+    stop("`timepoint_colname` must contain numbers (minutes within the test).", call. = FALSE)
   }
   if (!is.numeric(plot_data$value)) {
     stop(
-      "The values to plot (from `value_column`) must be numbers; values such as \"<0.01\" must be ",
+      "The values to plot (from `value_colname`) must be numbers; values such as \"<0.01\" must be ",
       "resolved first.",
       call. = FALSE)
   }
   visit_is_time <- inherits(plot_data$visit, c("Date", "POSIXt")) || is.numeric(plot_data$visit)
   if (!(visit_is_time || is.character(plot_data$visit) || is.factor(plot_data$visit))) {
     stop(
-      "`visit_column` must contain dates, numbers, text or a factor; got class ",
+      "`visit_colname` must contain dates, numbers, text or a factor; got class ",
       paste(class(plot_data$visit), collapse = "/"), ".",
       call. = FALSE)
   }
@@ -182,11 +182,11 @@ plot_test_curves_by_subject <- function(data,
     color_title <- if (inherits(plot_data$visit, c("Date", "POSIXt"))) {
       "Days since first visit"
     } else {
-      paste0(visit_column, " since first visit")
+      paste0(visit_colname, " since first visit")
     }
   } else {
     plot_data$time_since_first_visit <- NA_real_
-    color_title <- visit_column
+    color_title <- visit_colname
   }
 
   # ── Order subjects and assign pages ─────────────────────────────────────────

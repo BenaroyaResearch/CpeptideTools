@@ -47,7 +47,7 @@ test_that("SUB-01: returns an invisible list of one plot per page and the plotte
 test_that("SUB-02: wide input gives the same data as long input", {
   from_long <- plot_test_curves_by_subject(make_curves_long())$data
   from_wide <- plot_test_curves_by_subject(
-    make_curves_wide(), input_format = "wide", value_column = "pep")$data
+    make_curves_wide(), input_format = "wide", value_colname = "pep")$data
   expect_equal(sort_curve_data(from_wide), sort_curve_data(from_long))
 })
 
@@ -55,28 +55,28 @@ test_that("SUB-03: wide timepoint columns follow the calc_AUC naming rules", {
   curves_wide <- make_curves_wide()
   curves_wide$pep_10 <- 0.3
   curves_wide <- curves_wide[, c("subject", "visit", "pep_10", "pep0", "pep30", "pep60", "pep90", "pep120")]
-  result <- plot_test_curves_by_subject(curves_wide, input_format = "wide", value_column = "pep")
+  result <- plot_test_curves_by_subject(curves_wide, input_format = "wide", value_colname = "pep")
   expect_setequal(unique(result$data$timepoint), c(-10, 0, 30, 60, 90, 120))
 
   # out of order (pep_15 read as -15 minutes after pep0) is an error
   out_of_order <- make_curves_wide()
   out_of_order$pep_15 <- 1
   expect_error(
-    plot_test_curves_by_subject(out_of_order, input_format = "wide", value_column = "pep"),
+    plot_test_curves_by_subject(out_of_order, input_format = "wide", value_colname = "pep"),
     regexp = "plot_test_curves_by_subject requires timepoint columns in increasing order")
 
   malformed <- make_curves_wide()
   malformed$`pep:150` <- 1
   expect_error(
-    plot_test_curves_by_subject(malformed, input_format = "wide", value_column = "pep"),
+    plot_test_curves_by_subject(malformed, input_format = "wide", value_colname = "pep"),
     regexp = "could not read a minute value.*pep:150")
 
   expect_error(
-    plot_test_curves_by_subject(make_curves_wide(), input_format = "wide", value_column = "glu"),
+    plot_test_curves_by_subject(make_curves_wide(), input_format = "wide", value_colname = "glu"),
     regexp = "found no timepoint columns named with the prefix 'glu'")
   expect_error(
-    plot_test_curves_by_subject(make_curves_wide(), input_format = "wide", value_column = 3),
-    regexp = "`value_column` must be the text prefix")
+    plot_test_curves_by_subject(make_curves_wide(), input_format = "wide", value_colname = 3),
+    regexp = "`value_colname` must be the text prefix")
 })
 
 test_that("SUB-04: subjects are split into pages of subjects_per_page", {
@@ -195,18 +195,18 @@ test_that("SUB-12: columns can be given by name or number, with informative erro
   curves_long <- make_curves_long()
   colnames(curves_long) <- c("pid", "draw_date", "minute", "cpeptide")
   by_name <- plot_test_curves_by_subject(
-    curves_long, subject_column = "pid", visit_column = "draw_date",
-    timepoint_column = "minute", value_column = "cpeptide")$data
+    curves_long, subject_colname = "pid", visit_colname = "draw_date",
+    timepoint_colname = "minute", value_colname = "cpeptide")$data
   by_number <- plot_test_curves_by_subject(
-    curves_long, subject_column = 1, visit_column = 2, timepoint_column = 3, value_column = 4)$data
+    curves_long, subject_colname = 1, visit_colname = 2, timepoint_colname = 3, value_colname = 4)$data
   expect_equal(by_number, by_name)
 
   expect_error(
-    plot_test_curves_by_subject(curves_long, subject_column = "subject"),
-    regexp = "`subject_column` is \"subject\", which is not a column of `data`")
+    plot_test_curves_by_subject(curves_long, subject_colname = "subject"),
+    regexp = "`subject_colname` is \"subject\", which is not a column of `data`")
   expect_error(
-    plot_test_curves_by_subject(curves_long, subject_column = 1, visit_column = 9),
-    regexp = "`visit_column` is column number 9")
+    plot_test_curves_by_subject(curves_long, subject_colname = 1, visit_colname = 9),
+    regexp = "`visit_colname` is column number 9")
 })
 
 test_that("SUB-13: non-numeric timepoints or values are errors", {
@@ -216,7 +216,7 @@ test_that("SUB-13: non-numeric timepoints or values are errors", {
 
   curves_long <- make_curves_long()
   curves_long$timepoint <- paste0(curves_long$timepoint, " min")
-  expect_error(plot_test_curves_by_subject(curves_long), regexp = "`timepoint_column` must contain numbers")
+  expect_error(plot_test_curves_by_subject(curves_long), regexp = "`timepoint_colname` must contain numbers")
 })
 
 test_that("SUB-14: a single subject with a numeric identifier is plotted", {

@@ -43,30 +43,30 @@ test_that("PVT-06: columns by number, non-default names, and Date sort columns a
 
   expect_identical(
     prev_visit_at_threshold(
-      visits, threshold = 0.1, identifier_column = 1, sort_column = 2, auc_column = 3),
+      visits, threshold = 0.1, identifier_colname = 1, sort_colname = 2, auc_colname = 3),
     expected_flags)
 
   renamed_visits <- setNames(visits, c("participant", "study_day", "cpeptide_auc"))
   expect_identical(
     prev_visit_at_threshold(
       renamed_visits, threshold = 0.1,
-      identifier_column = "participant", sort_column = "study_day", auc_column = "cpeptide_auc"),
+      identifier_colname = "participant", sort_colname = "study_day", auc_colname = "cpeptide_auc"),
     expected_flags)
 
   visits$visit <- as.Date("2020-01-01") + 30 * visits$visit
   expect_identical(prev_visit_at_threshold(visits, threshold = 0.1), expected_flags)
 })
 
-test_that("PVT-07: sort_column = NULL uses the existing row order (fixed defect D8)", {
+test_that("PVT-07: sort_colname = NULL uses the existing row order (fixed defect D8)", {
   expect_identical(
-    prev_visit_at_threshold(make_visits(), threshold = 0.1, sort_column = NULL),
+    prev_visit_at_threshold(make_visits(), threshold = 0.1, sort_colname = NULL),
     c(FALSE, FALSE, TRUE, FALSE, FALSE))
 
   # the rows really are used as given, not sorted: subject a's rows reversed (AUC 3, 0.1, 5)
   # now flag only the last row, which follows the 0.1 row
   visits_reversed <- make_visits()[c(3, 2, 1, 4, 5), ]
   expect_identical(
-    prev_visit_at_threshold(visits_reversed, threshold = 0.1, sort_column = NULL),
+    prev_visit_at_threshold(visits_reversed, threshold = 0.1, sort_colname = NULL),
     c(FALSE, FALSE, TRUE, FALSE, FALSE))
   # whereas sorting by visit restores the original visit order (flag on visit 3, the first row)
   expect_identical(
@@ -77,30 +77,30 @@ test_that("PVT-07: sort_column = NULL uses the existing row order (fixed defect 
   visits_no_visit_column <- make_visits()
   visits_no_visit_column$visit <- NULL
   expect_identical(
-    prev_visit_at_threshold(visits_no_visit_column, threshold = 0.1, sort_column = NULL),
+    prev_visit_at_threshold(visits_no_visit_column, threshold = 0.1, sort_colname = NULL),
     c(FALSE, FALSE, TRUE, FALSE, FALSE))
 })
 
 test_that("PVT-08: a column that does not exist is an error naming the argument", {
   visits <- make_visits()
   expect_error(
-    prev_visit_at_threshold(visits, threshold = 0.1, identifier_column = "nope"),
-    regexp = "identifier_column")
+    prev_visit_at_threshold(visits, threshold = 0.1, identifier_colname = "nope"),
+    regexp = "identifier_colname")
   expect_error(
-    prev_visit_at_threshold(visits, threshold = 0.1, identifier_column = 9),
-    regexp = "identifier_column")
+    prev_visit_at_threshold(visits, threshold = 0.1, identifier_colname = 9),
+    regexp = "identifier_colname")
   expect_error(
-    prev_visit_at_threshold(visits, threshold = 0.1, sort_column = "nope"),
-    regexp = "sort_column")
+    prev_visit_at_threshold(visits, threshold = 0.1, sort_colname = "nope"),
+    regexp = "sort_colname")
   expect_error(
-    prev_visit_at_threshold(visits, threshold = 0.1, sort_column = 9),
-    regexp = "sort_column")
+    prev_visit_at_threshold(visits, threshold = 0.1, sort_colname = 9),
+    regexp = "sort_colname")
   expect_error(
-    prev_visit_at_threshold(visits, threshold = 0.1, auc_column = "nope"),
-    regexp = "auc_column")
+    prev_visit_at_threshold(visits, threshold = 0.1, auc_colname = "nope"),
+    regexp = "auc_colname")
   expect_error(
-    prev_visit_at_threshold(visits, threshold = 0.1, auc_column = 9),
-    regexp = "auc_column")
+    prev_visit_at_threshold(visits, threshold = 0.1, auc_colname = 9),
+    regexp = "auc_colname")
 })
 
 test_that("PVT-09: a subject with a single visit is never flagged", {
