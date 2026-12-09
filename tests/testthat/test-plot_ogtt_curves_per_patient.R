@@ -15,13 +15,13 @@ test_that("OGT-01: a PDF is written and the data are returned invisibly", {
   expect_gt(file.size(pdf_path), 0)
 })
 
-test_that("OGT-02: the returned data are the input rows plus three plotting columns", {
+test_that("OGT-02: the returned data are the input rows plus four plotting columns", {
   ogtt_long <- make_ogtt_long()
   result <- run_plot_ogtt(ogtt_long, local_pdf_path())
   expect_equal(nrow(result), 30)
   expect_setequal(
     colnames(result),
-    c(colnames(ogtt_long), "DRAW_DT_date", "curve_id", "dates_numeric"))
+    c(colnames(ogtt_long), "DRAW_DT_date", "curve_id", "dates_numeric", "page"))
   expect_s3_class(result$DRAW_DT_date, "Date")
   expect_identical(result$curve_id, paste(result$pid, result$DRAW_DT, sep = "_"))
 })
@@ -72,22 +72,59 @@ test_that("OGT-07: no remaining rows is an error", {
     regexp = "No complete rows remain")
 })
 
-test_that("OGT-08 [known defect D13]: all patients can be put on a single page", {
+test_that("OGT-08: blocks = 1 puts all patients on a single page (fixed defect D13)", {
   pdf_path <- local_pdf_path()
-  expect_no_error(run_plot_ogtt(make_ogtt_long(), pdf_path, blocks = 1))
+  result <- run_plot_ogtt(make_ogtt_long(), pdf_path, blocks = 1)
   expect_true(file.exists(pdf_path))
+  expect_true(all(result$page == 1))
 })
 
-test_that("OGT-09 [known defect D14]: the caller's random number stream is not changed", {
-  # If resetting the seed is intended behavior, delete this test.
+test_that("OGT-09: the same seed always gives the same pages (D14)", {
   withr::local_preserve_seed()
+  ogtt_long <- make_ogtt_long(paste0("patient_", 1:40))
+  pages_for_seed <- function(seed) {
+    result <- run_plot_ogtt(ogtt_long, local_pdf_path(), blocks = 4, seed = seed)
+    result$page[match(paste0("patient_", 1:40), result$pid)]
+  }
 
-  set.seed(42)
-  expected_next_random_number <- runif(1)
+  set.seed(99)  # the caller's own seed must not matter
+  pages_seed_1 <- pages_for_seed(1)
+  runif(10)
+  expect_identical(pages_for_seed(1), pages_seed_1)
+  expect_false(identical(pages_for_seed(2), pages_seed_1))
 
-  set.seed(42)
-  run_plot_ogtt(make_ogtt_long(), local_pdf_path())
-  expect_equal(runif(1), expected_next_random_number)
+  # four pages of ten patients each
+  expect_equal(as.vector(table(pages_seed_1)), c(10, 10, 10, 10))
+})
+
+test_that("OGT-12: pages match those of earlier versions for the same seed", {
+  # earlier versions: set.seed(seed); sample(ids, length(ids)); split by cut(..., breaks = blocks)
+  withr::local_preserve_seed()
+  patient_ids <- paste0("patient_", 1:23)
+  set.seed(7)
+  shuffled_ids <- sample(patient_ids, length(patient_ids))
+  earlier_pages <- cut(seq_along(shuffled_ids), breaks = 5, labels = FALSE)
+
+  result <- run_plot_ogtt(make_ogtt_long(patient_ids), local_pdf_path(), blocks = 5, seed = 7)
+  expect_identical(
+    as.integer(result$page[match(shuffled_ids, result$pid)]),
+    as.integer(earlier_pages))
+})
+
+test_that("OGT-13: a single patient with a numeric identifier is plotted (sample() quirk)", {
+  # sample(1001, 1) would draw from 1:1001 rather than return 1001
+  result <- run_plot_ogtt(make_ogtt_long(1001), local_pdf_path(), blocks = 1)
+  expect_true(all(result$page == 1))
+  expect_true(all(result$pid == 1001))
+})
+
+test_that("OGT-14: blocks must be a whole number of 1 or more", {
+  for (bad_blocks in list(0, -1, 1.5, "2", c(2, 3), NA)) {
+    expect_error(
+      run_plot_ogtt(make_ogtt_long(), local_pdf_path(), blocks = bad_blocks),
+      regexp = "blocks",
+      info = format(bad_blocks))
+  }
 })
 
 test_that("OGT-10: no graphics device is left open, even when plotting fails", {

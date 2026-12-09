@@ -60,6 +60,14 @@
   the function with "`lm_placebo_estimates` must be size ... not ...", and if all but one subject
   was missing one, the remaining subject's placebo estimate was silently reused for every subject,
   giving wrong QR values. A missing response AUC already gave `NA` QR, but with no warning.
+* `calc_Cpeptide_rates()` with `model_type = "grouped_random_effect"` now gives an informative error
+  when `group_column` is missing or is not a column of the data. Previously the error was R's
+  generic "argument "group_column" is missing, with no default", or an error from the model fit.
+* `plot_ogtt_curves_per_patient()` with `blocks = 1` now puts all patients on a single page.
+  Previously it failed with "invalid number of intervals".
+* `plot_ogtt_curves_per_patient()` with a single patient whose identifier is a number now plots that
+  patient. Previously `sample()` treated the number `n` as "shuffle 1 to n", drew an identifier not
+  in the data, and the function failed with "Faceting variables must have at least one value".
 * `prev_visit_at_threshold()` with `sort_column = NULL` now uses the rows in the order given, as
   documented. Previously it failed with "argument is of length zero".
 
@@ -83,6 +91,10 @@
   the rule is now explicit rather than a side effect of missing values propagating.
 * `calc_AUC()` with `treat_missing = "weighted_average"` now reports how many missing values were
   interpolated across how many visits, and how many visits could not be interpolated.
+* `plot_ogtt_curves_per_patient()` now returns a `page` column giving the PDF page each patient is
+  on, and checks that `blocks` is a whole number of 1 or more. The help page now states that the
+  function sets the session's random number seed (`set.seed(seed)`), which is what makes the pages
+  reproducible. For a given seed, patients are on the same pages as in earlier versions.
 * `convert_Cpeptide_units()` accepts more units and spellings:
   * new quantities: pmol (for example `"pmol_per_ml"`, the unit TrialNet reports), ug, pg and g.
     Micrograms may be written `"ug"`, `"mcg"`, `"microgram"`, or with either form of the "µ"

@@ -12,7 +12,7 @@
 #' @param identifier_column character or numeric, the column containing the subject identifiers. Defaults to "subject". If the contents of the specified column are numeric, they are coerced to character class, with a warning.
 #' @param time_column character or numeric, the column with the time variable. Should be numeric and based on a baseline visit, as intercept values only make sense if they are based on a common scale. Default is "cpeptide_study_day".
 #' @param auc_column character or numeric, the column containing the C-peptide AUC values. Data should be transformed to whatever form the model is to be fit to (typically log-transformed). Defaults to "auc".
-#' @param group_column character or numeric, the column containing the subject grouping. Used only if \code{model_type} is set to "grouped_random_effect"
+#' @param group_column character or numeric, the column containing the subject grouping. Required if \code{model_type} includes "grouped_random_effect" (an informative error is given if it is missing or not a column of \code{cpeptide_auc_data}), and ignored otherwise.
 #' @import stats
 #' @import lme4
 #' @export
@@ -52,7 +52,24 @@ calc_Cpeptide_rates <-
       match.arg(
         model_type, c("independent", "random_effect", "grouped_random_effect"),
         several.ok = TRUE)
-    
+
+    # the grouped model needs a grouping column that exists in the data
+    if ("grouped_random_effect" %in% model_type) {
+      if (missing(group_column) || is.null(group_column)) {
+        stop(
+          "calc_Cpeptide_rates with model_type = \"grouped_random_effect\" needs `group_column`, ",
+          "the column assigning each subject to a group (e.g. treatment arm).",
+          call. = FALSE)
+      }
+      if (!(length(group_column) == 1 && group_column %in% colnames(cpeptide_auc_data))) {
+        stop(
+          "`group_column` must name one column of `cpeptide_auc_data`; got ",
+          paste0("\"", group_column, "\"", collapse = ", "), ". ",
+          "Columns available: ", paste(colnames(cpeptide_auc_data), collapse = ", "), ".",
+          call. = FALSE)
+      }
+    }
+
     cpeptide_models_rates <- list()
     
     # need to figure out how to structure the output

@@ -24,7 +24,7 @@ calc_Cpeptide_rates(
 
 \item{auc_column}{character or numeric, the column containing the C-peptide AUC values. Data should be transformed to whatever form the model is to be fit to (typically log-transformed). Defaults to "auc".}
 
-\item{group_column}{character or numeric, the column containing the subject grouping. Used only if \code{model_type} is set to "grouped_random_effect"}
+\item{group_column}{character or numeric, the column containing the subject grouping. Required if \code{model_type} includes "grouped_random_effect" (an informative error is given if it is missing or not a column of \code{cpeptide_auc_data}), and ignored otherwise.}
 }
 \value{
 a list containing, for each value of \code{model_type}, an element with the model fit(s) (as $model) and and a data frame with the extracted slopes and intercepts for each subject (as $rates). Slopes are given in the units of \code{auc_column} / unit of \code{time_column}.

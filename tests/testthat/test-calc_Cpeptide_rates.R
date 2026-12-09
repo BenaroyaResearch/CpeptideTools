@@ -165,12 +165,19 @@ test_that("RAT-12: the default fits the independent and random effect models", {
 
 # ---- argument checks ----------------------------------------------------------------------------
 
-test_that("RAT-13: 'grouped_random_effect' without group_column is an error naming the argument", {
-  # R's own "argument 'group_column' is missing" error already satisfies this.
+test_that("RAT-13: 'grouped_random_effect' without a valid group_column is an informative error (fixed defect D12)", {
   expect_error(
     calc_Cpeptide_rates(
       make_rates_simulated(), model_type = "grouped_random_effect", time_column = "day"),
-    regexp = "group_column")
+    regexp = "grouped_random_effect.*needs `group_column`")
+  expect_error(
+    calc_Cpeptide_rates(
+      make_rates_simulated(), model_type = "grouped_random_effect", time_column = "day",
+      group_column = "treatment_arm"),
+    regexp = "`group_column` must name one column.*treatment_arm.*Columns available")
+  # group_column is not needed by the other models
+  expect_no_error(
+    calc_Cpeptide_rates(make_rates_linear(), model_type = "independent", time_column = "day"))
 })
 
 test_that("RAT-14: an unrecognized model_type is an error", {

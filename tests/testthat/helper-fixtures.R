@@ -120,9 +120,9 @@ make_rates_simulated <- function() {
 # ---- oral glucose tolerance test (OGTT) data for plotting --------------------------------------
 
 # 3 patients x 2 draw dates x 5 timepoints = 30 rows.
-make_ogtt_long <- function() {
+make_ogtt_long <- function(patient_ids = c("a", "b", "c")) {
   ogtt_long <- expand.grid(
-    pid              = c("a", "b", "c"),
+    pid              = patient_ids,
     DRAW_DT          = c("2020-01-01", "2020-07-01"),
     time_numeric     = c(0, 30, 60, 90, 120),
     stringsAsFactors = FALSE

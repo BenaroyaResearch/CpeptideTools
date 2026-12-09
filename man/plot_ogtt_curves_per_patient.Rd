@@ -44,10 +44,17 @@ Defaults to \code{"Ogtt_data"}.}
 
 \item{file_name}{character, the file path where the output PDF will be saved.}
 
-\item{blocks}{numeric, the number of pages (chunks) to divide patients across in the output
-PDF. Patients are randomly shuffled before chunking. Defaults to 16.}
+\item{blocks}{numeric, a whole number of 1 or more: the number of pages (chunks) to divide
+patients across in the output PDF. Patients are randomly shuffled, then split into pages of
+roughly equal size; \code{blocks = 1} puts all patients on one page. If \code{blocks} is
+more than the number of patients, there are fewer pages than \code{blocks}, and no empty
+pages.
+Defaults to 16.}
 
-\item{seed}{numeric, random seed for reproducibility of the patient shuffling. Defaults to 1.}
+\item{seed}{numeric, random seed for the patient shuffling, so that the same data and seed
+always give the same pages. Note that this sets the session's random number seed
+(\code{set.seed(seed)}), so random numbers drawn after calling this function follow from
+\code{seed}. Defaults to 1.}
 
 \item{pdf_width}{numeric, width of the output PDF in inches. Defaults to 12.}
 
@@ -58,8 +65,9 @@ subplot. Defaults to 0.15.}
 }
 \value{
 invisibly, the filtered and processed long-format data frame used for plotting,
-  with one row per patient per draw date per timepoint. As a side effect, writes a
-  multi-page PDF to \code{file_name}.
+  with one row per patient per draw date per timepoint, and a \code{page} column giving the
+  PDF page on which each patient appears. As a side effect, writes a multi-page PDF to
+  \code{file_name}.
 }
 \description{
 This function outputs OGTT curves over time as a multi-page PDF, where each subplot shows
