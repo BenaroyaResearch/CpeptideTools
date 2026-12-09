@@ -11,7 +11,7 @@
 #' @param pep_colname character or numeric. Usage depends on the value of \code{input_format}. If \code{input_format} is set to "wide", this should be the prefix of the column identifiers for the timepoint. E.g. if the different timepoints are in columns named "pep0", "pep15", "pep30", then this argument should be set to "pep". If \code{input_format} is set to "long", this argument should be the name or number of the column containing the C-peptide information. Defaults to "pep".
 #' @param timepoint_colname character or numeric, the column containing the timepoint values. Used only if \code{input_format} is set to "long".
 #' @param initial_timepoint character, how to handle the initial timepoint. Defaults to "zero", which uses the 0-minute timepoint. Alternative option is "average", which uses the average of the pre-0 timepoint and the 0 timepoint.
-#' @param treat_missing character, how to handle visits with missing timepoints. Defaults to "drop", which causes any visits missing a timepoint in the AUC window to be dropped. Alternative option is "weighted_average", which causes the AUC to be calculated as if that timepoint were not taken (i.e. the curve is drawn with a straight line between the preceding and following timepoints); this works only for non-consecutive missing timepoints that are not the first or last in the AUC calculation!
+#' @param treat_missing character, how to handle visits with missing timepoints. Defaults to "drop", which causes any visits missing a timepoint in the AUC window to be dropped. Alternative option is "weighted_average", which causes the AUC to be calculated as if that timepoint were not taken (i.e. the curve is drawn with a straight line between the preceding and following timepoints); this works only for non-consecutive missing timepoints that are not the first or last in the AUC calculation! Visits with a missing first or last draw, or two consecutive missing draws, are not interpolated and get NA. A message reports how many missing values were interpolated across how many visits, and how many visits could not be interpolated.
 #' @param auc_timeframe character, either "2-hour" or "4-hour". Determines whether the AUC is calculated over 2 hours or 4.  If "4-hour" is selected, any 2-hour MMTTs will be dropped. Defaults to "2-hour".
 #' @import stats
 #' @import magrittr
@@ -82,17 +82,70 @@ calc_AUC <-
     timepoints <-
       timepoints %>%
       dplyr::filter(timepoint_val >= 0)
-    
+
+    # an AUC needs at least two draws in the window
+    if (nrow(timepoints) < 2) {
+      stop(
+        "calc_AUC needs at least two timepoints from 0 minutes onward within the AUC window; found ",
+        nrow(timepoints), ". Check `pep_colname` and the column names.")
+    }
+
     # account for missing values (fill in if treat_missing is set to "weighted_average")
     if (treat_missing == "weighted_average") {
-      for (timepoint.tmp in 2:(nrow(timepoints) - 1)) {
-        rows.tmp <- which(is.na(input_data[,timepoints$timepoint_col[timepoint.tmp]]))
-        if (length(rows.tmp) > 0)
+      is_missing <- is.na(as.matrix(input_data[, timepoints$timepoint_col]))
+      n_timepoints <- ncol(is_missing)
+
+      # Decide which visits can be interpolated before filling anything. A visit can be
+      # interpolated only if its first and last draws are present and no two adjacent draws are
+      # both missing. Other visits are left with their missing values, so their AUC is NA.
+      first_or_last_missing <- is_missing[, 1] | is_missing[, n_timepoints]
+      adjacent_draws_missing <-
+        rowSums(is_missing[, -1, drop = FALSE] & is_missing[, -n_timepoints, drop = FALSE]) > 0
+      visits_not_interpolable <- first_or_last_missing | adjacent_draws_missing
+      visits_to_interpolate <- rowSums(is_missing) > 0 & !visits_not_interpolable
+
+      # interior timepoints only; empty when there are just two timepoints
+      interior_timepoints <- seq_len(n_timepoints)[-c(1, n_timepoints)]
+      for (timepoint.tmp in interior_timepoints) {
+        rows.tmp <- which(is_missing[, timepoint.tmp] & visits_to_interpolate)
+        if (length(rows.tmp) > 0) {
+          # Linear interpolation between the preceding and following draws. Each neighbor is
+          # weighted by the distance to the *other* neighbor, so the closer neighbor counts more.
+          # Both neighbors are always present here, because of the rule above.
+          distance_to_neighbors <-
+            abs(timepoints$timepoint_val[timepoint.tmp + c(-1, 1)] - timepoints$timepoint_val[timepoint.tmp])
           input_data[rows.tmp, timepoints$timepoint_col[timepoint.tmp]] <-
             apply(
               input_data[rows.tmp, timepoints$timepoint_col[timepoint.tmp + c(-1, 1)]],
               MARGIN = 1, FUN = weighted.mean,
-              w = abs(timepoints$timepoint_val[timepoint.tmp+c(-1, 1)] - timepoints$timepoint_val[timepoint.tmp]))
+              w = rev(distance_to_neighbors))
+        }
+      }
+
+      # report what was done
+      n_values_interpolated <- sum(is_missing[visits_to_interpolate, , drop = FALSE])
+      n_visits_interpolated <- sum(visits_to_interpolate)
+      n_visits_not_interpolable <- sum(visits_not_interpolable)
+      message_parts <- character(0)
+      if (n_values_interpolated > 0) {
+        message_parts <- c(
+          message_parts,
+          paste0(
+            "interpolated ", n_values_interpolated, " missing ",
+            ngettext(n_values_interpolated, "value", "values"), " across ",
+            n_visits_interpolated, " ", ngettext(n_visits_interpolated, "visit", "visits")))
+      }
+      if (n_visits_not_interpolable > 0) {
+        message_parts <- c(
+          message_parts,
+          paste0(
+            n_visits_not_interpolable, " ",
+            ngettext(n_visits_not_interpolable, "visit", "visits"),
+            " could not be interpolated (first or last draw missing, or consecutive draws missing) and ",
+            ngettext(n_visits_not_interpolable, "has", "have"), " AUC NA"))
+      }
+      if (length(message_parts) > 0) {
+        message("calc_AUC: ", paste(message_parts, collapse = "; "), ".")
       }
     }
     
