@@ -165,18 +165,19 @@ test_that("QPI-15: the missing-value warning reports only subjects in the select
     regexp = "1 of 2 .*Affected: p3\\.")
 })
 
-test_that("QPI-13 [known defect D17]: two study labels either plot both studies completely or give an error", {
-  # Currently `Study_label == study_label` recycles the two labels down the rows,
-  # so only alternating rows are kept and half the subjects silently disappear.
+test_that("QPI-13: more than one study label is an error (fixed defect D17)", {
+  # Previously `Study_label == study_label` recycled the two labels down the rows,
+  # so only alternating rows were kept and half the subjects silently disappeared.
   local_null_device()
-  result <- tryCatch(
-    run_qr_prediction_intervals(make_two_study_qr_data(), study_label = c("S1", "S2")),
-    error = function(e) "error")
-  if (identical(result, "error")) {
-    succeed()
-  } else {
-    expect_equal(nrow(result$plot_data), 4 * 3)
+  for (bad_label in list(c("S1", "S2"), character(0), NA_character_, 1)) {
+    expect_error(
+      run_qr_prediction_intervals(make_two_study_qr_data(), study_label = bad_label),
+      regexp = "`study_label` must be NULL .* or a single study label",
+      info = format(bad_label))
   }
+  # NULL plots every study, with every subject
+  result <- run_qr_prediction_intervals(make_two_study_qr_data())
+  expect_equal(nrow(result$plot_data), 4 * 3)
 })
 
 test_that("QPI-14: the text annotation can be switched off", {

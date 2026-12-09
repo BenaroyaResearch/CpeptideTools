@@ -1,7 +1,11 @@
+# The function is deprecated; its deprecation warning is muffled here so these tests check its
+# behavior (OGT-15 checks the warning itself).
 run_plot_ogtt <- function(ogtt_data, file_name, ogtt_subset = "C-peptide", blocks = 2, ...) {
-  plot_ogtt_curves_per_patient(
-    ogtt_data, ogtt_subset = ogtt_subset, id_var = "pid",
-    file_name = file_name, blocks = blocks, ...)
+  withCallingHandlers(
+    plot_ogtt_curves_per_patient(
+      ogtt_data, ogtt_subset = ogtt_subset, id_var = "pid",
+      file_name = file_name, blocks = blocks, ...),
+    deprecatedWarning = function(warning_condition) invokeRestart("muffleWarning"))
 }
 
 local_pdf_path <- function(test_environment = parent.frame()) {
@@ -142,4 +146,13 @@ test_that("OGT-10: no graphics device is left open, even when plotting fails", {
 
 test_that("OGT-11: more pages requested than patients is not an error", {
   expect_no_error(run_plot_ogtt(make_ogtt_long(), local_pdf_path(), blocks = 16))
+})
+
+test_that("OGT-15: calling the function gives a deprecation warning naming its replacement", {
+  expect_warning(
+    plot_ogtt_curves_per_patient(
+      make_ogtt_long(), ogtt_subset = "C-peptide", id_var = "pid", file_name = local_pdf_path(),
+      blocks = 2),
+    regexp = "deprecated; use plot_test_curves_by_subject",
+    class = "deprecatedWarning")
 })

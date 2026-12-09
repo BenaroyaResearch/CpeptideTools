@@ -13,8 +13,8 @@
 #' @param time_column character or numeric, the column with the time variable. Should be numeric and based on a baseline visit, as intercept values only make sense if they are based on a common scale. Default is "cpeptide_study_day".
 #' @param auc_column character or numeric, the column containing the C-peptide AUC values. Data should be transformed to whatever form the model is to be fit to (typically log-transformed). Defaults to "auc".
 #' @param group_column character or numeric, the column containing the subject grouping. Required if \code{model_type} includes "grouped_random_effect" (an informative error is given if it is missing or not a column of \code{cpeptide_auc_data}), and ignored otherwise.
-#' @import stats
-#' @import lme4
+#' @importFrom stats coef formula lm sd terms
+#' @importFrom stringr str_detect str_replace_all
 #' @export
 #' @return a list containing, for each value of \code{model_type}, an element with the model fit(s) (as $model) and and a data frame with the extracted slopes and intercepts for each subject (as $rates). Slopes are given in the units of \code{auc_column} / unit of \code{time_column}.
 calc_Cpeptide_rates <-
@@ -23,12 +23,13 @@ calc_Cpeptide_rates <-
            auc_column = "auc",
            group_column) {
     
-    # ensure character column names (necessary for dplyr functions)
-    if (is.numeric(identifier_column)) identifier_column <- colnames(cpeptide_auc_data)[identifier_column]
-    if (is.numeric(time_column)) time_column <- colnames(cpeptide_auc_data)[time_column]
-    if (is.numeric(auc_column)) auc_column <- colnames(cpeptide_auc_data)[auc_column]
-    if (!missing(group_column))
-      if (is.numeric(group_column)) group_column <- colnames(cpeptide_auc_data)[group_column]
+    # convert column numbers to names, and check that each column exists
+    identifier_column <- resolve_column_name(
+      cpeptide_auc_data, identifier_column, "identifier_column", "cpeptide_auc_data")
+    time_column <- resolve_column_name(
+      cpeptide_auc_data, time_column, "time_column", "cpeptide_auc_data")
+    auc_column <- resolve_column_name(
+      cpeptide_auc_data, auc_column, "auc_column", "cpeptide_auc_data")
     
     # if identifier column is numeric, coerce it to a character vector
     if (is.numeric(cpeptide_auc_data[[identifier_column]])) {
@@ -61,13 +62,8 @@ calc_Cpeptide_rates <-
           "the column assigning each subject to a group (e.g. treatment arm).",
           call. = FALSE)
       }
-      if (!(length(group_column) == 1 && group_column %in% colnames(cpeptide_auc_data))) {
-        stop(
-          "`group_column` must name one column of `cpeptide_auc_data`; got ",
-          paste0("\"", group_column, "\"", collapse = ", "), ". ",
-          "Columns available: ", paste(colnames(cpeptide_auc_data), collapse = ", "), ".",
-          call. = FALSE)
-      }
+      group_column <- resolve_column_name(
+        cpeptide_auc_data, group_column, "group_column", "cpeptide_auc_data")
     }
 
     cpeptide_models_rates <- list()

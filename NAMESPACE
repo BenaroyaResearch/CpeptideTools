@@ -10,19 +10,31 @@ export(calc_index60)
 export(convert_Cpeptide_units)
 export(make_QR_prediction_intervals)
 export(plot_ogtt_curves_per_patient)
+export(plot_test_curves_by_subject)
 export(prev_visit_at_threshold)
-import(checkmate)
-import(dplyr)
-import(ggplot2)
-import(lme4)
-import(magrittr)
-import(purrr)
-import(stats)
-import(stringr)
-import(tidyr)
+importFrom(checkmate,
+  assert_data_frame,
+  assert_number,
+  assert_numeric,
+  assert_string
+)
 importFrom(grDevices,
   dev.off,
   pdf
 )
+importFrom(magrittr,"%>%")
 importFrom(rlang,.data)
-importFrom(stats,as.formula)
+importFrom(stats,
+  as.formula,
+  coef,
+  formula,
+  lm,
+  sd,
+  setNames,
+  terms
+)
+importFrom(stringr,
+  str_detect,
+  str_replace,
+  str_replace_all
+)

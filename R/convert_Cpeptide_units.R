@@ -28,8 +28,7 @@
 #' @param input_units character, the input units of the C-peptide values, written as described in Details. Common choices are "ng_per_ml", "nmol_per_l" and "pmol_per_ml". If "_per_min" is included, input values are assumed to be means across the time period of the MMTT or OGTT, and the number of minutes must be specified in \code{test_minutes}.
 #' @param output_units character, the desired output units of the C-peptide values. Options are the same as for \code{input_units}. If "_per_min" is included, output values will be means across the time period of the MMTT or OGTT, and the number of minutes must be specified in \code{test_minutes}.
 #' @param test_minutes numeric, the number of minutes for the OGTT or MMTT. Required if "_per_min" is included in \code{input_units} or \code{output_units}, including when both are per minute. Otherwise it is ignored, with a warning, since passing it may mean a per-minute unit was intended. Must be at least 60; values below 120 give a warning, since standard tests run 120 or 240 minutes. If both input and output units use "_per_min", the number of minutes must be the same (you cannot pass two different values for this argument).
-#' @import checkmate
-#' @import stringr
+#' @importFrom checkmate assert_numeric assert_string assert_number
 #' @export
 #' @return a vector containing the C-peptide values, with NA where it could not be calculated
 #' @usage

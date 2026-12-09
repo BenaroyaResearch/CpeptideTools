@@ -16,7 +16,7 @@
 #' @param cpeptide_fasting_colname character or numeric, the column containing the fasting C-peptide values in ng/mL. Defaults to "cpeptide_fasting".
 #' @param cpeptide_60min_colname character or numeric, the column containing the OGTT 60-minute C-peptide values in ng/mL. Defaults to "cpeptide_60min".
 #' @param glucose_60min_colname character or numeric, the column containing the OGTT 60-minute glucose values in mg/dL. Defaults to "glucose_60min".
-#' @import checkmate
+#' @importFrom checkmate assert_data_frame assert_numeric
 #' @export
 #' @return a vector containing the Index60 values
 #' @usage
@@ -34,26 +34,13 @@ calc_index60 <-
   ) {
     # check input
     assert_data_frame(input_data)
-    if (is.numeric(cpeptide_fasting_colname)) {
-      cpeptide_fasting_colname <- colnames(input_data)[cpeptide_fasting_colname]
-    }
-    if (is.numeric(cpeptide_60min_colname)) {
-      cpeptide_60min_colname <- colnames(input_data)[cpeptide_60min_colname]
-    }
-    if (is.numeric(glucose_60min_colname)) {
-      glucose_60min_colname <- colnames(input_data)[glucose_60min_colname]
-    }
-    assert_string(cpeptide_fasting_colname)
-    assert_string(cpeptide_60min_colname)
-    assert_string(glucose_60min_colname)
-    assert_names(
-      colnames(input_data),
-      must.include = c(
-        cpeptide_fasting_colname,
-        cpeptide_60min_colname,
-        glucose_60min_colname
-      )
-    )
+    # convert column numbers to names, and check that each column exists
+    cpeptide_fasting_colname <- resolve_column_name(
+      input_data, cpeptide_fasting_colname, "cpeptide_fasting_colname")
+    cpeptide_60min_colname <- resolve_column_name(
+      input_data, cpeptide_60min_colname, "cpeptide_60min_colname")
+    glucose_60min_colname <- resolve_column_name(
+      input_data, glucose_60min_colname, "glucose_60min_colname")
     assert_numeric(input_data[[cpeptide_fasting_colname]])
     assert_numeric(input_data[[cpeptide_60min_colname]])
     assert_numeric(input_data[[glucose_60min_colname]])

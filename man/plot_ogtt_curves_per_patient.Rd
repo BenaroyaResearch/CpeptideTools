@@ -2,7 +2,7 @@
 % Please edit documentation in R/plot_ogtt_curves_per_patient.R
 \name{plot_ogtt_curves_per_patient}
 \alias{plot_ogtt_curves_per_patient}
-\title{Plot OGTT curves per patient over time}
+\title{Plot OGTT curves per patient over time (deprecated)}
 \usage{
 plot_ogtt_curves_per_patient(
   data,
@@ -70,6 +70,11 @@ invisibly, the filtered and processed long-format data frame used for plotting,
   \code{file_name}.
 }
 \description{
+This function is deprecated; use \code{\link{plot_test_curves_by_subject}} instead, which
+handles MMTT or OGTT data in long or wide format and returns the plots. Calling this function
+gives a deprecation warning; it otherwise behaves as before.
+}
+\details{
 This function outputs OGTT curves over time as a multi-page PDF, where each subplot shows
 the set of curves for a given patient across different draw dates. Each curve represents
 one draw date, and is colored by the number of days elapsed since that patient's earliest

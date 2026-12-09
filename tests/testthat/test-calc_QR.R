@@ -45,8 +45,7 @@ test_that("QR-05: invalid input is an error", {
   expect_error(calc_QR(input_data, timepoint = 6), regexp = "Only timepoint = 12")
 })
 
-test_that("QR-06 [known defect D15]: columns can be given by number, as documented", {
-  # If the decision is to change the documentation to "character" only, delete this test.
+test_that("QR-06: columns can be given by number, as documented (fixed defect D15)", {
   input_data <- make_calc_qr_input()
   qr_values <- calc_QR(
     input_data,

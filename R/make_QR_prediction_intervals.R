@@ -12,10 +12,21 @@
 #' @param data_to_add_QR_values_to data frame containing subject-level data, including AUC
 #'   values at baseline and the response timepoint, age at baseline, and columns named
 #'   \code{ID}, \code{Study_label}, and \code{Active_versus_Placebo}.
-#' @param current_response_time character, the label of the response/endpoint timepoint used
-#'   to select the correct pre-fitted model (e.g. \code{"12 months"}).
-#' @param baseline_date character, the label of the baseline visit used to select the correct
-#'   pre-fitted model (e.g. \code{"randomization"}).
+#' @param current_response_time numeric or character, the response (endpoint) time, measured from
+#'   \code{baseline_date} (not from the start of the study), used to select the pre-fitted model.
+#'   Stored models have response times of 90, 180 and 365 days after baseline. Give the number of
+#'   days (e.g. \code{365}, \code{"365"} or \code{"365 days"}; must be exact), months (3, 6 or 12),
+#'   weeks (13, 26 or 52) or 1 year, e.g. \code{"12 months"}, \code{"52 wks"} or \code{"1 yr"}.
+#'   Units may be abbreviated ("mo", "mos", "wk", "wks", "yr", "yrs"); case is ignored.
+#' @param baseline_date numeric or character, the baseline visit used to select the pre-fitted
+#'   model. Stored models have baselines at 0, 180 and 365 days. Accepts the same forms as
+#'   \code{current_response_time}; day 0 may also be given as \code{"baseline"},
+#'   \code{"study baseline"}, \code{"randomization"}, \code{"screening"} or \code{"day 0"}, which
+#'   are treated as equivalent.
+#'   Some combinations of baseline and response time could not be fully estimated for lack of
+#'   data (currently a baseline of 365 days with a response 90 days later); choosing one, or one
+#'   without the residual standard deviation the prediction intervals need, is an error listing
+#'   the combinations available.
 #' @param mean_auc_baseline_col character, the name of the column containing mean AUC at baseline.
 #' @param mean_auc_response_col character, the name of the column containing mean AUC at the
 #'   response timepoint.
@@ -30,8 +41,9 @@
 #' @param groups_to_plot character vector, which treatment groups to include in the responder
 #'   count annotation on each plot. Annotation for a group is suppressed if no subjects from
 #'   that group are present in the data. Defaults to \code{c("Active", "Placebo")}.
-#' @param study_label character or NULL, an optional study label to restrict plotting to a
-#'   single study. If NULL (default), plots are generated for all studies in the data.
+#' @param study_label character or NULL, an optional single study label to restrict plotting to
+#'   one study. If NULL (default), plots are generated for all studies in the data. More than one
+#'   label is an error; to plot several studies, leave this NULL or filter the data first.
 #' @param ylim numeric vector of length 2 or NULL, y-axis limits for the plots (e.g.
 #'   \code{c(-0.5, 1)}). If NULL (default), limits are determined automatically.
 #' @param width numeric, width of the output plot in inches. Defaults to 11.
@@ -51,11 +63,7 @@
 #' @param png_dpi numeric, resolution for PNG output in dots per inch. Defaults to 300.
 #' @param show_sd logical, whether to include the placebo model's residual SD in the plot
 #'   annotation. The residual SD is used to construct the prediction intervals. Defaults to TRUE.
-#' @import dplyr
-#' @import ggplot2
-#' @import purrr
-#' @import stringr
-#' @import magrittr
+#' @importFrom magrittr %>%
 #' @importFrom rlang .data
 #' @export
 #' @return invisibly, a named list with three elements: \code{plots} (a named list of
@@ -111,6 +119,16 @@ make_QR_prediction_intervals <- function(data_to_add_QR_values_to,
   if (!all(QR_prediction_levels %in% all_qr_levels)) {
     stop("QR_prediction_levels must contain only: '95', '90', '80', '70', '65', '60', '55'.")
   }
+  # one study at a time: comparing a vector of labels with `==` would recycle it down the rows
+  # and silently keep only alternating rows
+  if (!is.null(study_label) &&
+      !(is.character(study_label) && length(study_label) == 1 && !is.na(study_label))) {
+    stop(
+      "`study_label` must be NULL (all studies) or a single study label; got ",
+      length(study_label), " value(s). To plot several studies, leave `study_label` as NULL, or ",
+      "filter the data to those studies first.",
+      call. = FALSE)
+  }
   if (!is.null(ylim)) {
     if (!is.numeric(ylim) || length(ylim) != 2 || any(!is.finite(ylim))) {
       stop("ylim must be NULL or a numeric vector of length 2, e.g. c(-0.5, 1).")
@@ -124,16 +142,9 @@ make_QR_prediction_intervals <- function(data_to_add_QR_values_to,
   z_values <- z_values[QR_prediction_levels]
   
   # ── Pull model info from sysdata ─────────────────────────────────────────────
-  model_lookup_key <- paste0("baseline: ", baseline_date, " endpoint: ", current_response_time)
-  
-  if (!model_lookup_key %in% names(base_QR_models_minimal)) {
-    stop(paste0(
-      "No model found for '", model_lookup_key, "'.\n",
-      "Available models: ", paste(names(base_QR_models_minimal), collapse = "; ")
-    ))
-  }
-  
-  selected_model <- base_QR_models_minimal[[model_lookup_key]]
+  # baseline_date and current_response_time may be given as days or as text such as "6 months"
+  # prediction intervals need the model's residual standard deviation as well as its coefficients
+  selected_model <- select_QR_model(baseline_date, current_response_time, require_sigma = TRUE)
   coefs          <- selected_model$coef
   sigma_hat      <- selected_model$sigma_hat
   

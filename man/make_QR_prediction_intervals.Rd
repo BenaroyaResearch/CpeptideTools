@@ -31,11 +31,22 @@ make_QR_prediction_intervals(
 values at baseline and the response timepoint, age at baseline, and columns named
 \code{ID}, \code{Study_label}, and \code{Active_versus_Placebo}.}
 
-\item{current_response_time}{character, the label of the response/endpoint timepoint used
-to select the correct pre-fitted model (e.g. \code{"12 months"}).}
+\item{current_response_time}{numeric or character, the response (endpoint) time, measured from
+\code{baseline_date} (not from the start of the study), used to select the pre-fitted model.
+Stored models have response times of 90, 180 and 365 days after baseline. Give the number of
+days (e.g. \code{365}, \code{"365"} or \code{"365 days"}; must be exact), months (3, 6 or 12),
+weeks (13, 26 or 52) or 1 year, e.g. \code{"12 months"}, \code{"52 wks"} or \code{"1 yr"}.
+Units may be abbreviated ("mo", "mos", "wk", "wks", "yr", "yrs"); case is ignored.}
 
-\item{baseline_date}{character, the label of the baseline visit used to select the correct
-pre-fitted model (e.g. \code{"randomization"}).}
+\item{baseline_date}{numeric or character, the baseline visit used to select the pre-fitted
+model. Stored models have baselines at 0, 180 and 365 days. Accepts the same forms as
+\code{current_response_time}; day 0 may also be given as \code{"baseline"},
+\code{"study baseline"}, \code{"randomization"}, \code{"screening"} or \code{"day 0"}, which
+are treated as equivalent.
+Some combinations of baseline and response time could not be fully estimated for lack of
+data (currently a baseline of 365 days with a response 90 days later); choosing one, or one
+without the residual standard deviation the prediction intervals need, is an error listing
+the combinations available.}
 
 \item{mean_auc_baseline_col}{character, the name of the column containing mean AUC at baseline.}
 
@@ -53,8 +64,9 @@ interval at that level exceeds zero. Defaults to \code{c("65", "80", "95")}.}
 count annotation on each plot. Annotation for a group is suppressed if no subjects from
 that group are present in the data. Defaults to \code{c("Active", "Placebo")}.}
 
-\item{study_label}{character or NULL, an optional study label to restrict plotting to a
-single study. If NULL (default), plots are generated for all studies in the data.}
+\item{study_label}{character or NULL, an optional single study label to restrict plotting to
+one study. If NULL (default), plots are generated for all studies in the data. More than one
+label is an error; to plot several studies, leave this NULL or filter the data first.}
 
 \item{ylim}{numeric vector of length 2 or NULL, y-axis limits for the plots (e.g.
 \code{c(-0.5, 1)}). If NULL (default), limits are determined automatically.}

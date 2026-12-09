@@ -8,15 +8,14 @@
 #' and whether to use the 0 timepoint or the average of the pre-0 and 0 timepoints as the initial value.
 #' @param input_data data frame containing the C-peptide data from MMTTs or stimulated insulin data from OGTTs. Should contain a unique visit/test identifer and the C-peptide level at each timepoint. If there are issues with values below the detection threshold, those must be resolved before running this function (i.e. values such as "<0.01" are not allowed)
 #' @param input_format character, the format of the C-peptide data. Defaults to "wide", which has each timepoint in a separate column, with a single row for each visit. Set to "long" if the data frame has a separate row for each timepoint.
-#' @param pep_colname character or numeric. Usage depends on the value of \code{input_format}. If \code{input_format} is set to "wide", this should be the prefix of the column identifiers for the timepoint. E.g. if the different timepoints are in columns named "pep0", "pep15", "pep30", then this argument should be set to "pep". A timepoint column name must be exactly the prefix, an optional separator, and the minute value; a separator ("_", ".", "-" or "m") means minutes before 0, so "pep_10", "pep.10", "pep-10" and "pepm10" are all -10 minutes. Timepoint columns must appear in increasing order of minutes, with no repeats. Columns that start with the prefix and end in a digit but do not follow this form are an error; other columns are ignored. If \code{input_format} is set to "long", this argument should be the name or number of the column containing the C-peptide information. Defaults to "pep".
-#' @param timepoint_colname character or numeric, the column containing the timepoint values. Used only if \code{input_format} is set to "long".
+#' @param pep_colname character or numeric. Usage depends on the value of \code{input_format}. If \code{input_format} is set to "wide", this should be the prefix of the column identifiers for the timepoint. E.g. if the different timepoints are in columns named "pep0", "pep15", "pep30", then this argument should be set to "pep". A timepoint column name must be exactly the prefix, an optional separator, and the minute value; a separator ("_", ".", "-" or "m") means minutes before 0, so "pep_10", "pep.10", "pep-10" and "pepm10" are all -10 minutes. Timepoint columns must appear in increasing order of minutes, with no repeats. Columns that start with the prefix and end in a digit but do not follow this form are an error; other columns are ignored. This prefix must be given as text; a column number is an error in wide format. If \code{input_format} is set to "long", this argument should be the name or number of the column containing the C-peptide information. Defaults to "pep".
+#' @param timepoint_colname character or numeric, the name or number of the column containing the timepoint values. Used only if \code{input_format} is set to "long".
 #' @param initial_timepoint character, how to handle the initial timepoint. Defaults to "zero", which uses the 0-minute timepoint. Alternative option is "average", which uses the average of the 0 timepoint and the latest timepoint before 0, ignoring whichever value is missing; the result is NA only if both are missing. "average" requires a 0 minute column (see \code{pep_colname}); without one it is an error. If there is no column before 0 minutes at all, the 0 minute value is used alone, with a warning.
 #' @param treat_missing character, how to handle visits with missing timepoints. Defaults to "drop", which causes any visits missing a timepoint in the AUC window to be dropped. Alternative option is "weighted_average", which causes the AUC to be calculated as if that timepoint were not taken (i.e. the curve is drawn with a straight line between the preceding and following timepoints); this works only for non-consecutive missing timepoints that are not the first or last in the AUC calculation! Visits with a missing first or last draw, or two consecutive missing draws, are not interpolated and get NA. A message reports how many missing values were interpolated across how many visits, and how many visits could not be interpolated.
 #' @param auc_timeframe character, the length of the AUC window. Use "2-hour", "2hr", or "120" for 2 hours (draws from 0 to 120 minutes), or "4-hour", "4hr", or "240" for 4 hours (0 to 240 minutes); the minute values may also be given as numbers. Later draws are ignored. Case is ignored; any other value is an error. If a 4-hour window is selected, any 2-hour MMTTs will be dropped. Defaults to "2-hour".
-#' @import stats
-#' @import magrittr
-#' @import tidyr
-#' @import stringr
+#' @importFrom magrittr %>%
+#' @importFrom stats setNames
+#' @importFrom stringr str_replace
 #' @export
 #' @return a vector containing the AUC values, with NA where it could not be calculated
 #' @usage
@@ -44,6 +43,18 @@ calc_AUC <-
     if (is.character(auc_timeframe)) auc_timeframe <- tolower(auc_timeframe)
     checkmate::assert_choice(auc_timeframe, choices = names(auc_window_end_minutes))
 
+    # In long format, pep_colname and timepoint_colname are columns, given by name or number. In
+    # wide format, pep_colname is the prefix of the timepoint column names, so it must be text.
+    if (input_format == "long") {
+      pep_colname <- resolve_column_name(input_data, pep_colname, "pep_colname")
+      timepoint_colname <- resolve_column_name(input_data, timepoint_colname, "timepoint_colname")
+    } else if (!(is.character(pep_colname) && length(pep_colname) == 1 && !is.na(pep_colname))) {
+      stop(
+        "With input_format = \"wide\", `pep_colname` must be the text prefix of the timepoint ",
+        "column names (e.g. \"pep\" for columns \"pep0\", \"pep15\", ...), not a column number.",
+        call. = FALSE)
+    }
+
     # convert to wide for simplicity
     if (input_format == "long") {
       input_data <-
@@ -56,48 +67,12 @@ calc_AUC <-
             pep_colname))
     }
 
-    # Find the timepoint columns. A timepoint column name is exactly the prefix (pep_colname), an
-    # optional separator, and the minute value, e.g. "pep0" or "pep120". A separator ("_", ".", "-"
-    # or "m") marks a draw before time 0: "pep_10", "pep.10", "pep-10" and "pepm10" are all
-    # -10 minutes.
-    prefix_pattern <- stringr::str_escape(pep_colname)
-    timepoint_column_pattern <- paste0("^", prefix_pattern, "([_.m-]?)([0-9]+)$")
-
-    # A column that starts with the prefix and ends in a digit, but is not in that form, is an
-    # error, rather than being silently included or ignored.
-    possible_timepoint_columns <-
-      stringr::str_subset(colnames(input_data), paste0("^", prefix_pattern, ".*[0-9]$"))
-    malformed_columns <-
-      possible_timepoint_columns[
-        !stringr::str_detect(possible_timepoint_columns, timepoint_column_pattern)]
-    if (length(malformed_columns) > 0) {
-      stop(
-        "calc_AUC could not read a minute value from these column names: ",
-        paste0("'", malformed_columns, "'", collapse = ", "), ". ",
-        "Timepoint columns must be named '", pep_colname, "', then an optional separator ",
-        "('_', '.', '-' or 'm', meaning minutes before 0), then the minute value, e.g. '",
-        pep_colname, "0' or '", pep_colname, "_10'. Rename or remove these columns.")
-    }
-
-    timepoint_name_parts <- stringr::str_match(possible_timepoint_columns, timepoint_column_pattern)
-    timepoints <-
-      data.frame(
-        timepoint_col = possible_timepoint_columns,
-        timepoint_val =
-          ifelse(timepoint_name_parts[, 2] == "", 1, -1) * as.numeric(timepoint_name_parts[, 3]),
-        stringsAsFactors = FALSE)
-
-    # In wide input, the timepoint columns must already be in increasing order of minutes, with no
-    # repeats. This catches a separator that was not meant as a minus sign, e.g. "pep_15" after "pep0".
-    # (Long input is reshaped here, so its column order says nothing about the user's intent.)
-    if (input_format == "wide" && is.unsorted(timepoints$timepoint_val, strictly = TRUE)) {
-      stop(
-        "calc_AUC requires timepoint columns in increasing order of minutes, with no repeats. ",
-        "The columns, with the minutes read from their names, are: ",
-        paste0(timepoints$timepoint_col, " (", timepoints$timepoint_val, ")", collapse = ", "), ". ",
-        "Note that '_', '.', '-' or 'm' after '", pep_colname, "' means minutes before 0, ",
-        "so '", pep_colname, "_15' is -15 minutes.")
-    }
+    # Find the timepoint columns and their minutes (see find_timepoint_columns() for the naming
+    # rules). In wide input the columns must be in increasing order of minutes; long input is
+    # reshaped here, so its column order says nothing about the user's intent.
+    timepoints <- find_timepoint_columns(
+      colnames(input_data), prefix = pep_colname, function_name = "calc_AUC",
+      check_order = (input_format == "wide"))
     timepoints <- dplyr::arrange(timepoints, timepoint_val)
     
     # drop all timepoints after the end of the AUC window (120 minutes for 2-hour, 240 for 4-hour)

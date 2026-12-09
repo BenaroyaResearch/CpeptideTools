@@ -1,6 +1,21 @@
 # CpeptideTools 0.0.0.9005
 
+## New features
+
+* New `plot_test_curves_by_subject()` plots MMTT or OGTT curves with one panel per subject and one
+  curve per visit, from long or wide data (wide timepoint columns follow the same naming rules as
+  `calc_AUC()`). Visits may be dates, numbers or labels. Subjects are split into pages of
+  `subjects_per_page`, in random (reproducible with `seed`), sorted or given order. The plots and
+  plotted data are returned; a PDF is written only if `file_name` is given; a reference line is
+  drawn only if `reference_line` is given. Rows with missing values are dropped with a message.
+
+## Deprecated
+
+* `plot_ogtt_curves_per_patient()` is deprecated in favor of `plot_test_curves_by_subject()`, and
+  now gives a deprecation warning. Its behavior is otherwise unchanged.
+
 ## Bug fixes
+
 
 * `calc_AUC()` with `treat_missing = "weighted_average"`: missing draws are now filled in by
   straight-line interpolation between the neighboring draws, as documented. Previously the two
@@ -53,6 +68,20 @@
   and a factor identifier column stopped with an error. Numeric identifiers (coerced to character)
   hit the same problem, e.g. `1` and `10`. The `"random_effect"` and `"grouped_random_effect"`
   models already matched exactly and are unchanged.
+* `make_QR_prediction_intervals()` now requires `study_label` to be `NULL` or a single label.
+  Previously a vector of labels was compared row by row with recycling, so only alternating rows
+  were kept and some subjects silently disappeared from the plots and plot data.
+* `calc_QR_for_baseline_and_endpoint()` and `make_QR_prediction_intervals()` now stop with an
+  informative error for a baseline and response time whose stored model could not be fully
+  estimated for lack of data (currently a baseline of 365 days with a response 90 days later),
+  naming the missing values and listing the timings available. `make_QR_prediction_intervals()`
+  also requires the model's residual standard deviation, which the intervals use. Previously such
+  a model silently gave `NA` for every subject.
+* `calc_QR_for_baseline_and_endpoint()` and `make_QR_prediction_intervals()`: the help examples for
+  `current_response_time` (`"12 months"`) and `baseline_date` (`"randomization"`) did not match any
+  stored model, whose visits are in days (baselines 0, 180 and 365; response times 90, 180 and 365
+  days after baseline), so they gave "No model found". Those values now work (see Other changes),
+  and an unrecognized visit is an error listing the accepted values.
 * `calc_QR_for_baseline_and_endpoint()` and `make_QR_prediction_intervals()` now handle a missing
   baseline AUC, response AUC or age: that subject's QR is `NA` (and `make_QR_prediction_intervals()`
   leaves it out of the plots), with a warning giving the number missing in each column and the rows
@@ -68,6 +97,13 @@
 * `plot_ogtt_curves_per_patient()` with a single patient whose identifier is a number now plots that
   patient. Previously `sample()` treated the number `n` as "shuffle 1 to n", drew an identifier not
   in the data, and the function failed with "Faceting variables must have at least one value".
+* Column arguments documented as "character or numeric" now accept a column number everywhere:
+  previously a number was an error in `calc_QR()`, `calc_AUC_expected_QR()`, `calc_AUC()` (long
+  format), and the `cpeptide_sum_colname` and `glucose_sum_colname` arguments of `calc_dptrs()`.
+  In every function, an out-of-range column number or a name that is not a column of the data is
+  now an error naming the argument and listing the data's columns. Previously an out-of-range
+  number gave an unrelated message (for example "May not be NA"). In `calc_AUC()` with wide input,
+  `pep_colname` is a name prefix and must be text; the help page now says so.
 * `prev_visit_at_threshold()` with `sort_column = NULL` now uses the rows in the order given, as
   documented. Previously it failed with "argument is of length zero".
 
@@ -95,6 +131,11 @@
   on, and checks that `blocks` is a whole number of 1 or more. The help page now states that the
   function sets the session's random number seed (`set.seed(seed)`), which is what makes the pages
   reproducible. For a given seed, patients are on the same pages as in earlier versions.
+* `calc_QR_for_baseline_and_endpoint()` and `make_QR_prediction_intervals()` accept `baseline_date`
+  and `current_response_time` as a number of days (`180`, `"180"`, `"180 days"`; exact), months
+  (3, 6, 12), weeks (13, 26, 52) or 1 year, with abbreviations (`"6 mo"`, `"26 wks"`, `"1 yr"`).
+  Day 0 may also be given as `"baseline"`, `"study baseline"`, `"randomization"`, `"screening"` or
+  `"day 0"`. The help pages now say that the response time is measured from the model's baseline.
 * `convert_Cpeptide_units()` accepts more units and spellings:
   * new quantities: pmol (for example `"pmol_per_ml"`, the unit TrialNet reports), ug, pg and g.
     Micrograms may be written `"ug"`, `"mcg"`, `"microgram"`, or with either form of the "µ"
@@ -109,6 +150,11 @@
   Molar shorthand such as `"nM"` and `"pM"` is not accepted.
 * `convert_Cpeptide_units()` help page now states the molecular weight used for C-peptide
   (3020.29 g/mol) and describes the accepted unit spellings.
+
+* The package no longer imports whole packages into its namespace, only the functions it uses
+  without a `package::` prefix. This removes the four "replacing previous import" warnings shown
+  when the package was loaded (for example `stats::filter` replacing `dplyr::filter`), and the risk
+  that an unprefixed call would silently use the wrong package's function.
 
 ## Testing
 

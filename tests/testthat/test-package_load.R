@@ -1,4 +1,4 @@
-test_that("PKG-01 [known defect D16]: packages imported in full do not export conflicting functions", {
+test_that("PKG-01: packages imported in full do not export conflicting functions (fixed defect D16)", {
   # When NAMESPACE has import(packageA) and import(packageB), and both export a different function
   # under the same name, R keeps whichever was imported last and warns
   # "replacing previous import ...". An unprefixed call would then silently use the wrong one.
@@ -38,10 +38,13 @@ test_that("PKG-02: the package exports exactly the documented functions", {
     c("calc_AUC", "calc_AUC_expected_QR", "calc_Cpeptide_rates", "calc_QR",
       "calc_QR_for_baseline_and_endpoint", "calc_dptrs", "calc_index60",
       "convert_Cpeptide_units", "make_QR_prediction_intervals",
-      "plot_ogtt_curves_per_patient", "prev_visit_at_threshold"))
+      "plot_ogtt_curves_per_patient", "plot_test_curves_by_subject", "prev_visit_at_threshold"))
 })
 
-test_that("PKG-03 [known defect D10]: every stored QR model is complete", {
+test_that("PKG-03: stored QR models are complete, apart from the known incomplete one", {
+  # "baseline: 365 endpoint: 90" could not be fitted for lack of data (D10). It is kept, and the QR
+  # functions refuse it with an informative error (QRB-07). Any other incomplete model would be new.
+  known_incomplete_models <- "baseline: 365 endpoint: 90"
   stored_models <- get_stored_qr_models()
   expect_length(stored_models, 9)
 
@@ -51,7 +54,9 @@ test_that("PKG-03 [known defect D10]: every stored QR model is complete", {
       stored_model$coef,
       c("(Intercept)", "log_mean_AUC_baseline", "Age_At_Screening"),
       info = model_name)
-    expect_true(all(is.finite(stored_model$coef)), info = model_name)
-    expect_true(is.finite(stored_model$sigma_hat) && stored_model$sigma_hat > 0, info = model_name)
+    model_is_complete <- all(is.finite(stored_model$coef)) &&
+      is.finite(stored_model$sigma_hat) && stored_model$sigma_hat > 0
+    expect_identical(
+      model_is_complete, !(model_name %in% known_incomplete_models), info = model_name)
   }
 })

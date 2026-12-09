@@ -1,4 +1,8 @@
-#' Plot OGTT curves per patient over time
+#' Plot OGTT curves per patient over time (deprecated)
+#'
+#' This function is deprecated; use \code{\link{plot_test_curves_by_subject}} instead, which
+#' handles MMTT or OGTT data in long or wide format and returns the plots. Calling this function
+#' gives a deprecation warning; it otherwise behaves as before.
 #'
 #' This function outputs OGTT curves over time as a multi-page PDF, where each subplot shows
 #' the set of curves for a given patient across different draw dates. Each curve represents
@@ -36,8 +40,7 @@
 #' @param pdf_height numeric, height of the output PDF in inches. Defaults to 8.
 #' @param hline_value numeric, y-intercept of a reference horizontal line drawn in red on each
 #'   subplot. Defaults to 0.15.
-#' @import dplyr
-#' @import ggplot2
+#' @importFrom magrittr %>%
 #' @importFrom grDevices pdf dev.off
 #' @importFrom stats as.formula
 #' @importFrom rlang .data
@@ -74,6 +77,12 @@ plot_ogtt_curves_per_patient <- function(data,
                                          pdf_width = 12,
                                          pdf_height = 8,
                                          hline_value = 0.15) {
+  .Deprecated(
+    "plot_test_curves_by_subject", package = "CpeptideTools",
+    msg = paste0(
+      "plot_ogtt_curves_per_patient() is deprecated; use plot_test_curves_by_subject() instead. ",
+      "It accepts MMTT or OGTT data in long or wide format and returns the plots; ",
+      "see ?plot_test_curves_by_subject."))
   
   checkmate::assert_int(blocks, lower = 1)
   checkmate::assert_number(seed)

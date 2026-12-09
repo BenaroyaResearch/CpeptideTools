@@ -174,7 +174,7 @@ test_that("RAT-13: 'grouped_random_effect' without a valid group_column is an in
     calc_Cpeptide_rates(
       make_rates_simulated(), model_type = "grouped_random_effect", time_column = "day",
       group_column = "treatment_arm"),
-    regexp = "`group_column` must name one column.*treatment_arm.*Columns available")
+    regexp = "`group_column` is \"treatment_arm\", which is not a column.*Columns of")
   # group_column is not needed by the other models
   expect_no_error(
     calc_Cpeptide_rates(make_rates_linear(), model_type = "independent", time_column = "day"))
