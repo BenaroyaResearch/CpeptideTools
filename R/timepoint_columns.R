@@ -10,8 +10,10 @@
 #
 #   prefix: the column-name prefix (e.g. "pep")
 #   function_name: the calling function, to start error messages
-#   check_order: if TRUE, the columns must be in increasing order of minutes, with no repeats. This
-#     catches a separator that was not meant as a minus sign, e.g. "pep_15" after "pep0".
+#   check_order: if TRUE, check the column order for signs that a separator was not meant as a
+#     minus sign: a column read as before 0 minutes (e.g. "pep_15", -15) must not come after a
+#     column at 0 minutes or later (e.g. "pep0" or "pep_0"), and no minute value may be repeated
+#     (e.g. "pep_0" and "pep0"). Columns are otherwise allowed in any order.
 #
 # Returns a data frame with one row per timepoint column, in the order found: timepoint_col (the
 # column name) and timepoint_val (the minutes).
@@ -41,13 +43,37 @@ find_timepoint_columns <- function(column_names, prefix, function_name, check_or
         ifelse(timepoint_name_parts[, 2] == "", 1, -1) * as.numeric(timepoint_name_parts[, 3]),
       stringsAsFactors = FALSE)
 
-  if (check_order && is.unsorted(timepoints$timepoint_val, strictly = TRUE)) {
-    stop(
-      function_name, " requires timepoint columns in increasing order of minutes, with no repeats. ",
-      "The columns, with the minutes read from their names, are: ",
-      paste0(timepoints$timepoint_col, " (", timepoints$timepoint_val, ")", collapse = ", "), ". ",
+  if (check_order) {
+    columns_with_minutes <-
+      paste0(timepoints$timepoint_col, " (", timepoints$timepoint_val, ")", collapse = ", ")
+    separator_note <- paste0(
       "Note that '_', '.', '-' or 'm' after '", prefix, "' means minutes before 0, ",
       "so '", prefix, "_15' is -15 minutes.")
+
+    # a column read as before 0 minutes, placed after a column at 0 minutes or later, suggests a
+    # separator that was meant as spacing (e.g. "pep0", "pep_15", "pep_30", ...)
+    is_pre_zero_column <- timepoints$timepoint_val < 0
+    pre_zero_after_post_zero <-
+      is_pre_zero_column & cumsum(!is_pre_zero_column) > 0
+    if (any(pre_zero_after_post_zero)) {
+      stop(
+        function_name, " found timepoint column(s) read as before 0 minutes placed after a column ",
+        "at 0 minutes or later: ",
+        paste0("'", timepoints$timepoint_col[pre_zero_after_post_zero], "'", collapse = ", "), ". ",
+        "Columns before 0 minutes must come before the 0 minute and later columns. ",
+        "The columns, with the minutes read from their names, are: ", columns_with_minutes, ". ",
+        separator_note)
+    }
+
+    # two columns with the same minute value (e.g. "pep_0" and "pep0") are ambiguous
+    repeated_minutes <- unique(timepoints$timepoint_val[duplicated(timepoints$timepoint_val)])
+    if (length(repeated_minutes) > 0) {
+      stop(
+        function_name, " found more than one timepoint column for the same minute value (",
+        paste(repeated_minutes, collapse = ", "), "); each minute value must appear only once. ",
+        "The columns, with the minutes read from their names, are: ", columns_with_minutes, ". ",
+        separator_note)
+    }
   }
 
   timepoints

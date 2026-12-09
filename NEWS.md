@@ -12,7 +12,8 @@
 ## Deprecated
 
 * Column arguments are now consistently named with the suffix `_colname`. The old names still work
-  for now, with a deprecation warning; giving both the old and new name is an error.
+  for now, with a deprecation warning; giving both the old and new name is an error. The old names
+  are listed in each function's usage and help page, marked "Deprecated".
   * `calc_Cpeptide_rates()`: `identifier_column`, `time_column`, `auc_column`, `group_column`
     became `identifier_colname`, `time_colname`, `auc_colname`, `group_colname`. `group_colname`
     now defaults to `NULL` rather than having no default.
@@ -50,9 +51,10 @@
   and a minute value. Previously any column whose name merely ended in the prefix and a number was
   included; for example, a column `othercpep60` was added to the AUC as if it were a 60-minute draw.
 * `calc_AUC()` now stops with an informative error, listing the columns and the minutes read from
-  their names, when the timepoint columns of wide input are not in increasing order of minutes or a
-  minute value is repeated. Previously, columns such as `pep_0`, `pep_15`, `pep_30` were silently
-  read as 0, -15, -30 minutes, and the function returned `numeric(0)` with no message.
+  their names, when a timepoint column of wide input read as before 0 minutes (such as `pep_15`,
+  read as -15) comes after a column at 0 minutes or later, or when a minute value is repeated (for example `pep_0` and `pep0`). Previously, columns such as `pep0`, `pep_15`, `pep_30`
+  were silently read as 0, -15, -30 minutes, and the function returned `numeric(0)` with no
+  message. Columns at 0 minutes or later may still be in any order.
 * `calc_AUC()` with `initial_timepoint = "average"` and no column before 0 minutes now uses the
   0-minute value alone, with a warning naming the expected column. With no 0-minute column, it now
   stops with an informative error. Previously both cases failed with the unrelated error
@@ -140,10 +142,14 @@
   all -10 minutes); `m` is newly accepted. A column that starts with the prefix and ends in a digit
   but does not follow this form (for example `pep:10` or `peptide60`) is now an error naming the
   column, rather than being silently ignored.
-* `calc_AUC()` with `initial_timepoint = "average"` now ignores a missing value when averaging the
-  0-minute draw with the latest draw before 0 minutes, so a visit missing one of the two uses the
-  other; it is `NA` only if both are missing. Previously a visit missing either value got an AUC of
-  `NA`. This changes results for such visits.
+* `calc_AUC()` with `initial_timepoint = "average"` and `treat_missing = "weighted_average"` now
+  ignores a missing value when averaging the 0-minute draw with the latest draw before 0 minutes,
+  so a visit missing one of the two uses the other; it is `NA` only if both are missing. Previously
+  a visit missing either value got an AUC of `NA`. This changes results for such visits. A pre-0 value
+  used in place of a missing 0-minute value is treated as the 0-minute value, both in the AUC and
+  when interpolating other missing draws. With `treat_missing = "drop"` (the default), a visit
+  missing either draw still gets an AUC of `NA`, as before; if the pre-0 column has no values at
+  all, so that every visit gets `NA`, `calc_AUC()` now warns, naming the column.
 * `calc_AUC()` with `treat_missing = "weighted_average"` now decides which visits can be
   interpolated before filling anything: a visit is interpolated only if its first and last draws are
   present and no two adjacent draws are both missing. Other visits get an AUC of `NA`, as before;
@@ -175,9 +181,13 @@
   (3020.29 g/mol) and describes the accepted unit spellings.
 
 * The package no longer imports whole packages into its namespace, only the functions it uses
-  without a `package::` prefix. This removes the four "replacing previous import" warnings shown
-  when the package was loaded (for example `stats::filter` replacing `dplyr::filter`), and the risk
+  without a `package::` prefix (including `stats::weighted.mean`, used by
+  `treat_missing = "weighted_average"`). This removes the four "replacing previous import" warnings
+  shown when the package was loaded (for example `stats::filter` replacing `dplyr::filter`), and the risk
   that an unprefixed call would silently use the wrong package's function.
+
+* The package now requires stringr 1.5.0 or later, for `stringr::str_escape()` and
+  `stringr::str_split_i()`.
 
 ## Testing
 

@@ -58,12 +58,18 @@ test_that("SUB-03: wide timepoint columns follow the calc_AUC naming rules", {
   result <- plot_test_curves_by_subject(curves_wide, input_format = "wide", value_colname = "pep")
   expect_setequal(unique(result$data$timepoint), c(-10, 0, 30, 60, 90, 120))
 
-  # out of order (pep_15 read as -15 minutes after pep0) is an error
+  # columns at 0 minutes or later may be in any order
+  shuffled <- make_curves_wide()[, c("subject", "visit", "pep120", "pep0", "pep60", "pep30", "pep90")]
+  expect_equal(
+    plot_test_curves_by_subject(shuffled, input_format = "wide", value_colname = "pep")$data,
+    plot_test_curves_by_subject(make_curves_wide(), input_format = "wide", value_colname = "pep")$data)
+
+  # a pre-0 column after a 0-or-later column (pep_15 read as -15 minutes after pep0) is an error
   out_of_order <- make_curves_wide()
   out_of_order$pep_15 <- 1
   expect_error(
     plot_test_curves_by_subject(out_of_order, input_format = "wide", value_colname = "pep"),
-    regexp = "plot_test_curves_by_subject requires timepoint columns in increasing order")
+    regexp = "plot_test_curves_by_subject found timepoint column\\(s\\) read as before 0 minutes placed after a column at 0 minutes or later: 'pep_15'")
 
   malformed <- make_curves_wide()
   malformed$`pep:150` <- 1

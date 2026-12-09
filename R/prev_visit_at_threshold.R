@@ -16,6 +16,9 @@
 #' @param sort_colname character or numeric, the column on which each subject's visits should be sorted. This should be either numeric, date, or character that will be sorted consistently by dplyr::arrange(). If set to NULL, rows for each subject will be assumed to be in the desired order. By default it uses "visit".
 #' @param auc_colname character or numeric, the column containing the C-peptide AUC values. By default it uses "auc".
 #' @param tolerance numeric, a single number of 0 or more: how far above \code{threshold} an AUC value may be and still count as at the threshold, i.e. a value is sub-threshold if it is at most \code{threshold + tolerance}. The default, \code{sqrt(.Machine$double.eps) * abs(threshold)} (about 1.5e-8 of the threshold), absorbs floating-point error only: an AUC at the detection limit, computed by a different route from the threshold (e.g. from timepoint values converted one at a time), can differ from it in the last digits of the stored number. It does not cover values that were rounded in the source data; for those, set \code{tolerance} to the size of the rounding (e.g. \code{tolerance = 2e-6}). Use \code{tolerance = 0} for an exact comparison.
+#' @param identifier_column Deprecated; use \code{identifier_colname} instead. Giving both is an error.
+#' @param sort_column Deprecated; use \code{sort_colname} instead. Giving both is an error.
+#' @param auc_column Deprecated; use \code{auc_colname} instead. Giving both is an error.
 #' @details An AUC value just above \code{threshold + tolerance}, but within 0.1\% of the threshold above it, may be a detection-limit value that was rounded in the source data. If any such value would affect the result (i.e. it is not the subject's last visit), the function gives a warning with the number of values, how far above the threshold they are, and a \code{tolerance} that would cover them. Such values are still treated as above the threshold.
 #' @export
 #' @return a logical vector, with each element corresponding to a row of the input data frame; contains TRUE if the subject already had C-peptide AUC at or below the threshold at prior visits, and FALSE otherwise.
@@ -24,7 +27,8 @@
 #'   cpeptide_auc_data, threshold,
 #'   identifier_colname = "subject", sort_colname = "visit",
 #'   auc_colname = "auc",
-#'   tolerance = sqrt(.Machine$double.eps) * abs(threshold))
+#'   tolerance = sqrt(.Machine$double.eps) * abs(threshold),
+#'   identifier_column = NULL, sort_column = NULL, auc_column = NULL)
 prev_visit_at_threshold <-
   function(cpeptide_auc_data, threshold,
            identifier_colname = "subject", sort_colname = "visit",

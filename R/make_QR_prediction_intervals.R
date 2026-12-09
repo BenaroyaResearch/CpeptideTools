@@ -63,6 +63,9 @@
 #' @param png_dpi numeric, resolution for PNG output in dots per inch. Defaults to 300.
 #' @param show_sd logical, whether to include the placebo model's residual SD in the plot
 #'   annotation. The residual SD is used to construct the prediction intervals. Defaults to TRUE.
+#' @param mean_auc_baseline_col Deprecated; use \code{mean_auc_baseline_colname} instead. Giving both is an error.
+#' @param mean_auc_response_col Deprecated; use \code{mean_auc_response_colname} instead. Giving both is an error.
+#' @param age_at_baseline_col Deprecated; use \code{age_at_baseline_colname} instead. Giving both is an error.
 #' @importFrom magrittr %>%
 #' @importFrom rlang .data
 #' @export
@@ -92,7 +95,10 @@
 #'   png_prefix           = NULL,
 #'   png_units            = "in",
 #'   png_dpi              = 300,
-#'   show_sd              = TRUE)
+#'   show_sd              = TRUE,
+#'   mean_auc_baseline_col = NULL,
+#'   mean_auc_response_col = NULL,
+#'   age_at_baseline_col   = NULL)
 make_QR_prediction_intervals <- function(data_to_add_QR_values_to,
                                          current_response_time,
                                          baseline_date,

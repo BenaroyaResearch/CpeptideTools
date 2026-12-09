@@ -10,7 +10,10 @@ calc_QR_for_baseline_and_endpoint(
   baseline_date,
   mean_auc_baseline_colname,
   mean_auc_response_colname,
-  age_at_baseline_colname)
+  age_at_baseline_colname,
+  mean_auc_baseline_col = NULL,
+  mean_auc_response_col = NULL,
+  age_at_baseline_col = NULL)
 }
 \arguments{
 \item{data_to_add_QR_values_to}{data frame containing subject-level data, including AUC
@@ -41,6 +44,12 @@ containing the mean AUC value at the response timepoint.}
 
 \item{age_at_baseline_colname}{character, the name of the column in \code{data_to_add_QR_values_to}
 containing the subject's age at baseline.}
+
+\item{mean_auc_baseline_col}{Deprecated; use \code{mean_auc_baseline_colname} instead. Giving both is an error.}
+
+\item{mean_auc_response_col}{Deprecated; use \code{mean_auc_response_colname} instead. Giving both is an error.}
+
+\item{age_at_baseline_col}{Deprecated; use \code{age_at_baseline_colname} instead. Giving both is an error.}
 }
 \value{
 the input data frame with four additional columns appended: \code{log_mean_AUC_baseline}

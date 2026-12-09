@@ -1,6 +1,6 @@
 # Internal helper for arguments that have been renamed. The old name stays in the function
-# definition for now (defaulting to NULL), so existing code keeps working, but it is not shown in
-# the usage or documentation.
+# definition for now (defaulting to NULL), so existing code keeps working. It is listed last in the
+# usage, with an @param entry marked "Deprecated" pointing to the new name.
 
 # Return the value to use for a renamed argument.
 #   new_value: the value of the argument under its new name (may be its default)

@@ -31,7 +31,8 @@ importFrom(stats,
   lm,
   sd,
   setNames,
-  terms
+  terms,
+  weighted.mean
 )
 importFrom(stringr,
   str_detect,

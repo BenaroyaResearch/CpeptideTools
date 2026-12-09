@@ -5,7 +5,7 @@ Authors@R: person("Matthew", "Dufort", email = "matt.dufort@gmail.com", role = c
 Description: This package contains functions for handling C-peptide data, calculating rates of change using a number of differnet models.
 Imports:
     dplyr,
-    stringr,
+    stringr (>= 1.5.0),
     magrittr,
     tidyr,
     checkmate,

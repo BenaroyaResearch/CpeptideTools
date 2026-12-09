@@ -46,7 +46,9 @@ of the column containing the measured values. If "wide", the text prefix of the 
 column names: a timepoint column is named exactly the prefix, an optional separator, and the
 minute value, as in \code{\link{calc_AUC}}; a separator ("_", ".", "-" or "m") means minutes
 before 0, so with prefix "pep", columns "pep_10", "pep0" and "pep30" are -10, 0 and 30
-minutes. Timepoint columns must appear in increasing order of minutes. Defaults to "value".}
+minutes. Timepoint columns may be in any order, except that a column read as before 0
+minutes must not come after a column at 0 minutes or later, and each minute value may appear
+only once. Defaults to "value".}
 
 \item{subjects_per_page}{numeric, a whole number of 1 or more: the number of subjects (panels)
 on each page. Defaults to 12.}

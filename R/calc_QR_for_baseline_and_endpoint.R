@@ -33,6 +33,9 @@
 #' @details A subject missing any of baseline AUC, response AUC or age gets a QR of \code{NA}, and the
 #'   function gives a warning listing how many values are missing in each column and which rows are
 #'   affected. Other subjects are unaffected.
+#' @param mean_auc_baseline_col Deprecated; use \code{mean_auc_baseline_colname} instead. Giving both is an error.
+#' @param mean_auc_response_col Deprecated; use \code{mean_auc_response_colname} instead. Giving both is an error.
+#' @param age_at_baseline_col Deprecated; use \code{age_at_baseline_colname} instead. Giving both is an error.
 #' @importFrom magrittr %>%
 #' @importFrom rlang .data
 #' @export
@@ -49,7 +52,10 @@
 #'   baseline_date,
 #'   mean_auc_baseline_colname,
 #'   mean_auc_response_colname,
-#'   age_at_baseline_colname)
+#'   age_at_baseline_colname,
+#'   mean_auc_baseline_col = NULL,
+#'   mean_auc_response_col = NULL,
+#'   age_at_baseline_col = NULL)
 #' @export
 calc_QR_for_baseline_and_endpoint <- function(data_to_add_QR_values_to,
                                               current_response_time,

@@ -62,11 +62,19 @@ test_that("AUC-08: 'average' without a pre-meal column warns and uses the 0 minu
     calc_AUC(mmtt_wide_cpeptide_no_zero, pep_colname = "cpeptide", initial_timepoint = "average"),
     regexp = "'cpeptide0'.*prefix 'cpeptide'")
 
-  # no warning when a pre-meal column exists, even if all its values are missing
+  # a pre-meal column that exists but has no values drops every visit with
+  # treat_missing = "drop", with a warning naming the column; with
+  # treat_missing = "weighted_average" the missing pre-meal draws are ignored, with no warning
   mmtt_wide_pre_meal_all_missing <- make_mmtt_wide()
   mmtt_wide_pre_meal_all_missing$pep_10 <- NA
+  expect_warning(
+    auc_values <- calc_AUC(mmtt_wide_pre_meal_all_missing, initial_timepoint = "average"),
+    regexp = "pre-0 column 'pep_10' has no values, so every visit .* gets an AUC of NA")
+  expect_identical(auc_values, c(NA_real_, NA_real_))
   expect_no_warning(
-    auc_values <- calc_AUC(mmtt_wide_pre_meal_all_missing, initial_timepoint = "average"))
+    auc_values <- calc_AUC(
+      mmtt_wide_pre_meal_all_missing, initial_timepoint = "average",
+      treat_missing = "weighted_average"))
   expect_equal(auc_values, auc_2_hour_expected)
 })
 
@@ -163,16 +171,24 @@ test_that("AUC-17: separators meant as spacing give an informative order error (
   colnames(mmtt_wide) <- c("id", paste0("pep_", c(0, 15, 30, 60, 90, 120, 180, 240)))
   expect_error(
     calc_AUC(mmtt_wide),
-    regexp = "increasing order of minutes.*pep_15 \\(-15\\)")
+    regexp = "read as before 0 minutes placed after a column at 0 minutes or later: 'pep_15'")
 })
 
-test_that("AUC-18: wide timepoint columns must be in increasing order; other columns can be anywhere", {
+test_that("AUC-18: columns at 0 minutes or later may be in any order; a pre-0 column after them is an error", {
   mmtt_wide <- make_mmtt_wide()
 
-  # reversing the timepoint columns is an error
+  # shuffling the 0 minute and later columns gives the same AUC (they are sorted by minutes)
+  post_zero_columns <- grep("^pep[0-9]+$", colnames(mmtt_wide), value = TRUE)
+  mmtt_wide_shuffled <- mmtt_wide[, c("id", "pep_10", rev(post_zero_columns))]
+  expect_equal(calc_AUC(mmtt_wide_shuffled), auc_2_hour_expected)
+  expect_equal(
+    calc_AUC(mmtt_wide_shuffled, initial_timepoint = "average"),
+    calc_AUC(mmtt_wide, initial_timepoint = "average"))
+
+  # reversing all the timepoint columns puts the pre-0 column last: an error naming it
   expect_error(
     calc_AUC(mmtt_wide[, rev(colnames(mmtt_wide))]),
-    regexp = "increasing order of minutes")
+    regexp = "placed after a column at 0 minutes or later: 'pep_10'")
 
   # moving the identifier column, or adding unrelated columns between timepoints, is fine
   mmtt_wide_reordered <- mmtt_wide[, c(setdiff(colnames(mmtt_wide), "id"), "id")]
@@ -324,10 +340,15 @@ test_that("AUC-33: columns starting with the prefix but not ending in a digit ar
   expect_equal(calc_AUC(mmtt_wide), auc_2_hour_expected)
 })
 
-test_that("AUC-34: the order check accepts a pre-meal draw and rejects reversed or repeated minutes", {
+test_that("AUC-34: the order check accepts pre-0 draws first and rejects a pre-0 draw after 0 minutes or repeated minutes", {
   # the example from the specification: -10, 0, 15 is in order
   expect_equal(
     calc_AUC(data.frame(pep_10 = 1, pep0 = 1, pep15 = 2, pep120 = 2)),
+    (1 + 2) / 2 * 15 + (2 + 2) / 2 * 105)
+
+  # pre-0 columns among themselves, and post-0 columns among themselves, may be in any order
+  expect_equal(
+    calc_AUC(data.frame(pep_10 = 1, pep_30 = 5, pep120 = 2, pep0 = 1, pep15 = 2)),
     (1 + 2) / 2 * 15 + (2 + 2) / 2 * 105)
 
   # -10, 0, -15 is not; the error lists each column with the minutes read from its name
@@ -335,10 +356,18 @@ test_that("AUC-34: the order check accepts a pre-meal draw and rejects reversed 
     calc_AUC(data.frame(pep_10 = 1, pep0 = 1, pep_15 = 2, pep120 = 2)),
     regexp = "pep_10 \\(-10\\), pep0 \\(0\\), pep_15 \\(-15\\), pep120 \\(120\\)")
 
-  # "pep_0" and "pep0" are both 0 minutes: a repeat
+  # "pep_0" and "pep0" are both 0 minutes: a repeat, in either order
   expect_error(
     calc_AUC(data.frame(pep_0 = 1, pep0 = 1, pep15 = 2, pep120 = 2)),
-    regexp = "no repeats")
+    regexp = "more than one timepoint column for the same minute value \\(0\\)")
+  expect_error(
+    calc_AUC(data.frame(pep0 = 1, pep15 = 2, pep120 = 2, pep_0 = 1)),
+    regexp = "more than one timepoint column for the same minute value \\(0\\)")
+
+  # two post-0 columns with the same minutes (e.g. "pep30" and "pep030") are a repeat
+  expect_error(
+    calc_AUC(data.frame(pep0 = 1, pep30 = 2, pep030 = 2, pep120 = 2)),
+    regexp = "same minute value \\(30\\)")
 })
 
 test_that("AUC-35: a prefix containing regular-expression characters is matched literally", {
@@ -402,29 +431,72 @@ test_that("AUC-37: column-name errors quote the prefix given in pep_colname", {
   expect_match(no_match_error, "Found: none.", fixed = TRUE)
 })
 
-test_that("AUC-38: 'average' ignores a missing pre-meal or 0 minute value, and is NA only if both are missing", {
+test_that("AUC-38: 'average' drops a visit missing either baseline draw with treat_missing = 'drop', and ignores the missing one with 'weighted_average'", {
   mmtt_wide <- make_mmtt_wide()
 
-  # visit 1: pre-meal value missing, so the 0 minute value (1) is used: AUC unchanged at 345
-  # visit 2: 0 minute value missing, so the pre-meal value (1) is used: first trapezoid
-  #          becomes (1 + 2) / 2 * 15 = 22.5 instead of 37.5, so the AUC is 337.5 - 15 = 322.5
   mmtt_wide_one_missing <- mmtt_wide
   mmtt_wide_one_missing$pep_10[1] <- NA
   mmtt_wide_one_missing$pep0[2] <- NA
-  expect_equal(calc_AUC(mmtt_wide_one_missing, initial_timepoint = "average"), c(345, 322.5))
 
+  # treat_missing = "drop" (the default): a missing pre-meal or 0 minute draw drops the visit
+  expect_identical(
+    calc_AUC(mmtt_wide_one_missing, initial_timepoint = "average"), c(NA_real_, NA_real_))
+  expect_identical(
+    calc_AUC(mmtt_wide_one_missing, initial_timepoint = "average", treat_missing = "drop"),
+    c(NA_real_, NA_real_))
+
+  # treat_missing = "weighted_average": the missing value is ignored
+  # visit 1: pre-meal value missing, so the 0 minute value (1) is used: AUC unchanged at 345
+  # visit 2: 0 minute value missing, so the pre-meal value (1) is used: first trapezoid
+  #          becomes (1 + 2) / 2 * 15 = 22.5 instead of 37.5, so the AUC is 337.5 - 15 = 322.5
   # a 0 minute value filled from the pre-meal value is not a gap to interpolate, so no message
   expect_no_message(
     auc_values <- calc_AUC(
       mmtt_wide_one_missing, initial_timepoint = "average", treat_missing = "weighted_average"))
   expect_equal(auc_values, c(345, 322.5))
 
-  # visit 1: both missing, so NA (not NaN)
+  # visit 1: both missing, so NA (not NaN) under either rule
   mmtt_wide_both_missing <- mmtt_wide
   mmtt_wide_both_missing[1, c("pep_10", "pep0")] <- NA
   auc_values <- calc_AUC(mmtt_wide_both_missing, initial_timepoint = "average")
   expect_identical(auc_values[1], NA_real_)
   expect_equal(auc_values[2], 330)
+  auc_values <- suppressMessages(calc_AUC(
+    mmtt_wide_both_missing, initial_timepoint = "average", treat_missing = "weighted_average"))
+  expect_identical(auc_values[1], NA_real_)
+  expect_equal(auc_values[2], 330)
+
+  # with no pre-meal column, "drop" still drops a visit missing the 0 minute draw
+  mmtt_wide_no_pre_meal <- mmtt_wide
+  mmtt_wide_no_pre_meal$pep_10 <- NULL
+  mmtt_wide_no_pre_meal$pep0[1] <- NA
+  auc_values <- suppressWarnings(calc_AUC(mmtt_wide_no_pre_meal, initial_timepoint = "average"))
+  expect_identical(auc_values[1], NA_real_)
+})
+
+test_that("AUC-40: with 'average', a pre-0 column missing only some values gives no warning", {
+  mmtt_wide <- make_mmtt_wide()
+  mmtt_wide$pep_10[1] <- NA
+  expect_no_warning(auc_values <- calc_AUC(mmtt_wide, initial_timepoint = "average"))
+  expect_identical(auc_values[1], NA_real_)
+})
+
+test_that("AUC-41: with 'average' and 'weighted_average', a pre-0 value standing in for a missing 0 minute draw is used at 0 minutes", {
+  # If the pre-0 value (1) were placed at -10 minutes and the 0 minute value interpolated between
+  # it and the 15 minute value (4), the 0 minute value would be 2.2 and the AUC 466.5.
+  # Used at 0 minutes, the first trapezoid is (1 + 4) / 2 * 15 = 37.5, plus 4 * 105 = 420.
+  mmtt_wide <- data.frame(pep_10 = 1, pep0 = NA, pep15 = 4, pep30 = 4, pep60 = 4, pep90 = 4, pep120 = 4)
+  expect_equal(
+    calc_AUC(mmtt_wide, initial_timepoint = "average", treat_missing = "weighted_average"),
+    457.5)
+
+  # it is also the left neighbor when interpolating a missing 15 minute draw: 15 minutes is
+  # filled with (1 + 4) / 2 = 2.5, giving 26.25 + 48.75 + 4 * 90 = 435
+  mmtt_wide$pep15 <- NA
+  expect_message(
+    auc_values <- calc_AUC(mmtt_wide, initial_timepoint = "average", treat_missing = "weighted_average"),
+    regexp = "interpolated 1 missing value across 1 visit")
+  expect_equal(auc_values, 435)
 })
 
 test_that("AUC-39: 'average' uses the pre-meal draw closest to 0 minutes", {

@@ -24,7 +24,10 @@ make_QR_prediction_intervals(
   png_prefix           = NULL,
   png_units            = "in",
   png_dpi              = 300,
-  show_sd              = TRUE)
+  show_sd              = TRUE,
+  mean_auc_baseline_col = NULL,
+  mean_auc_response_col = NULL,
+  age_at_baseline_col   = NULL)
 }
 \arguments{
 \item{data_to_add_QR_values_to}{data frame containing subject-level data, including AUC
@@ -97,6 +100,12 @@ Defaults to \code{"in"}.}
 
 \item{show_sd}{logical, whether to include the placebo model's residual SD in the plot
 annotation. The residual SD is used to construct the prediction intervals. Defaults to TRUE.}
+
+\item{mean_auc_baseline_col}{Deprecated; use \code{mean_auc_baseline_colname} instead. Giving both is an error.}
+
+\item{mean_auc_response_col}{Deprecated; use \code{mean_auc_response_colname} instead. Giving both is an error.}
+
+\item{age_at_baseline_col}{Deprecated; use \code{age_at_baseline_colname} instead. Giving both is an error.}
 }
 \value{
 invisibly, a named list with three elements: \code{plots} (a named list of

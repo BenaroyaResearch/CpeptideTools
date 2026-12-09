@@ -7,7 +7,9 @@
 calc_Cpeptide_rates(
   cpeptide_auc_data, model_type = c("independent", "random_effect"),
   identifier_colname = "subject", time_colname = "cpeptide_study_day",
-  auc_colname = "auc", group_colname = NULL)
+  auc_colname = "auc", group_colname = NULL,
+  identifier_column = NULL, time_column = NULL, auc_column = NULL,
+  group_column = NULL)
 }
 \arguments{
 \item{cpeptide_auc_data}{data frame containing the C-peptide data. Should contain a unique subject identifer, a numeric column for the timing of visits, and C-peptide AUC values. Any non-NA values included in this data frame will be used, so filtering should be done before passing the data to this function.}
@@ -21,6 +23,14 @@ calc_Cpeptide_rates(
 \item{auc_colname}{character or numeric, the column containing the C-peptide AUC values. Data should be transformed to whatever form the model is to be fit to (typically log-transformed). Defaults to "auc".}
 
 \item{group_colname}{character or numeric, the column containing the subject grouping. Required if \code{model_type} includes "grouped_random_effect" (an informative error is given if it is missing or not a column of \code{cpeptide_auc_data}), and ignored otherwise.}
+
+\item{identifier_column}{Deprecated; use \code{identifier_colname} instead. Giving both is an error.}
+
+\item{time_column}{Deprecated; use \code{time_colname} instead. Giving both is an error.}
+
+\item{auc_column}{Deprecated; use \code{auc_colname} instead. Giving both is an error.}
+
+\item{group_column}{Deprecated; use \code{group_colname} instead. Giving both is an error.}
 }
 \value{
 a list containing, for each value of \code{model_type}, an element with the model fit(s) (as $model) and and a data frame with the extracted slopes and intercepts for each subject (as $rates). Slopes are given in the units of \code{auc_colname} / unit of \code{time_colname}.

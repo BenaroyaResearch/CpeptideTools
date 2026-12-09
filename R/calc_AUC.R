@@ -8,13 +8,13 @@
 #' and whether to use the 0 timepoint or the average of the pre-0 and 0 timepoints as the initial value.
 #' @param input_data data frame containing the C-peptide data from MMTTs or stimulated insulin data from OGTTs. Should contain a unique visit/test identifer and the C-peptide level at each timepoint. If there are issues with values below the detection threshold, those must be resolved before running this function (i.e. values such as "<0.01" are not allowed)
 #' @param input_format character, the format of the C-peptide data. Defaults to "wide", which has each timepoint in a separate column, with a single row for each visit. Set to "long" if the data frame has a separate row for each timepoint.
-#' @param pep_colname character or numeric. Usage depends on the value of \code{input_format}. If \code{input_format} is set to "wide", this should be the prefix of the column identifiers for the timepoint. E.g. if the different timepoints are in columns named "pep0", "pep15", "pep30", then this argument should be set to "pep". A timepoint column name must be exactly the prefix, an optional separator, and the minute value; a separator ("_", ".", "-" or "m") means minutes before 0, so "pep_10", "pep.10", "pep-10" and "pepm10" are all -10 minutes. Timepoint columns must appear in increasing order of minutes, with no repeats. Columns that start with the prefix and end in a digit but do not follow this form are an error; other columns are ignored. This prefix must be given as text; a column number is an error in wide format. If \code{input_format} is set to "long", this argument should be the name or number of the column containing the C-peptide information. Defaults to "pep".
+#' @param pep_colname character or numeric. Usage depends on the value of \code{input_format}. If \code{input_format} is set to "wide", this should be the prefix of the column identifiers for the timepoint. E.g. if the different timepoints are in columns named "pep0", "pep15", "pep30", then this argument should be set to "pep". A timepoint column name must be exactly the prefix, an optional separator, and the minute value; a separator ("_", ".", "-" or "m") means minutes before 0, so "pep_10", "pep.10", "pep-10" and "pepm10" are all -10 minutes. Timepoint columns may be in any order, except that a column read as before 0 minutes must not come after a column at 0 minutes or later (which suggests a separator meant as spacing, e.g. "pep0", "pep_15"), and each minute value may appear only once. Columns that start with the prefix and end in a digit but do not follow this form are an error; other columns are ignored. This prefix must be given as text; a column number is an error in wide format. If \code{input_format} is set to "long", this argument should be the name or number of the column containing the C-peptide information. Defaults to "pep".
 #' @param timepoint_colname character or numeric, the name or number of the column containing the timepoint values. Used only if \code{input_format} is set to "long".
-#' @param initial_timepoint character, how to handle the initial timepoint. Defaults to "zero", which uses the 0-minute timepoint. Alternative option is "average", which uses the average of the 0 timepoint and the latest timepoint before 0, ignoring whichever value is missing; the result is NA only if both are missing. "average" requires a 0 minute column (see \code{pep_colname}); without one it is an error. If there is no column before 0 minutes at all, the 0 minute value is used alone, with a warning.
+#' @param initial_timepoint character, how to handle the initial timepoint. Defaults to "zero", which uses the 0-minute timepoint. Alternative option is "average", which uses the average of the 0 timepoint and the latest timepoint before 0. With \code{treat_missing = "drop"}, a visit missing either of these two draws gets an AUC of NA; if the pre-0 column has no values at all, every visit gets NA, with a warning. With \code{treat_missing = "weighted_average"}, whichever of the two is missing is ignored, and the result is NA only if both are missing; a pre-0 value used in place of a missing 0 minute value is treated as the 0 minute value (it is not placed at its own time before 0). "average" requires a 0 minute column (see \code{pep_colname}); without one it is an error. If there is no column before 0 minutes at all, the 0 minute value is used alone, with a warning.
 #' @param treat_missing character, how to handle visits with missing timepoints. Defaults to "drop", which causes any visits missing a timepoint in the AUC window to be dropped. Alternative option is "weighted_average", which causes the AUC to be calculated as if that timepoint were not taken (i.e. the curve is drawn with a straight line between the preceding and following timepoints); this works only for non-consecutive missing timepoints that are not the first or last in the AUC calculation! Visits with a missing first or last draw, or two consecutive missing draws, are not interpolated and get NA. A message reports how many missing values were interpolated across how many visits, and how many visits could not be interpolated.
 #' @param auc_timeframe character, the length of the AUC window. Use "2-hour", "2hr", or "120" for 2 hours (draws from 0 to 120 minutes), or "4-hour", "4hr", or "240" for 4 hours (0 to 240 minutes); the minute values may also be given as numbers. Later draws are ignored. Case is ignored; any other value is an error. If a 4-hour window is selected, any 2-hour MMTTs will be dropped. Defaults to "2-hour".
 #' @importFrom magrittr %>%
-#' @importFrom stats setNames
+#' @importFrom stats setNames weighted.mean
 #' @importFrom stringr str_replace
 #' @export
 #' @return a vector containing the AUC values, with NA where it could not be calculated
@@ -68,8 +68,9 @@ calc_AUC <-
     }
 
     # Find the timepoint columns and their minutes (see find_timepoint_columns() for the naming
-    # rules). In wide input the columns must be in increasing order of minutes; long input is
-    # reshaped here, so its column order says nothing about the user's intent.
+    # rules). In wide input a pre-0 column after a 0-or-later column is an error, as is a repeated
+    # minute value; long input is reshaped here, so its column order says nothing about the user's
+    # intent.
     timepoints <- find_timepoint_columns(
       colnames(input_data), prefix = pep_colname, function_name = "calc_AUC",
       check_order = (input_format == "wide"))
@@ -82,7 +83,9 @@ calc_AUC <-
     # handle baseline value
     if (initial_timepoint == "average") {
       # Replace the 0 minute value with the mean of the 0 minute value and the latest draw before
-      # 0 minutes, ignoring whichever is missing. The value is NA only if both are missing.
+      # 0 minutes. With treat_missing = "drop", a visit missing either draw gets NA (so its AUC is
+      # NA, like any other missing draw). With treat_missing = "weighted_average", whichever is
+      # missing is ignored, and the value is NA only if both are missing.
       # If there is no column before 0 minutes at all, the 0 minute value is used alone, with a warning.
       zero_row <- which(timepoints$timepoint_val == 0)
       pre_zero_rows <- which(timepoints$timepoint_val < 0)
@@ -106,10 +109,27 @@ calc_AUC <-
         zero_column <- timepoints$timepoint_col[zero_row]
         # timepoints are sorted by minutes, so the last pre-zero row is the draw closest to 0
         pre_zero_column <- timepoints$timepoint_col[max(pre_zero_rows)]
+
+        # With "drop", an entirely missing pre-0 column drops every visit, which is almost
+        # certainly not what was intended; say so
+        if (treat_missing == "drop" && nrow(input_data) > 0 &&
+            all(is.na(input_data[[pre_zero_column]]))) {
+          warning(
+            "calc_AUC with initial_timepoint = 'average' and treat_missing = 'drop': the pre-0 ",
+            "column '", pre_zero_column, "' has no values, so every visit is missing its pre-0 ",
+            "draw and gets an AUC of NA. To use the 0 minute value alone, use ",
+            "initial_timepoint = 'zero', remove the column, or use ",
+            "treat_missing = 'weighted_average'.",
+            call. = FALSE)
+        }
+
+        # The average is written into the 0 minute column, and the pre-0 columns are removed
+        # below, so a pre-0 value standing in for a missing 0 minute draw is used at 0 minutes
+        # (both in the AUC and as a neighbor when interpolating other missing draws).
         baseline_average <-
           rowMeans(
             cbind(input_data[[pre_zero_column]], input_data[[zero_column]]),
-            na.rm = TRUE)
+            na.rm = (treat_missing == "weighted_average"))
         # rowMeans gives NaN when both values are missing; keep that as an ordinary missing value
         baseline_average[is.nan(baseline_average)] <- NA
         input_data[[zero_column]] <- baseline_average
