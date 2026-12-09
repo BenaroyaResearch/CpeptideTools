@@ -74,28 +74,37 @@ calc_Cpeptide_rates <-
           stringsAsFactors = FALSE)
       colnames(cpeptide_models_rates[["independent"]][["rates"]])[1] <-
         identifier_column
-      for (i in 1:nrow(cpeptide_models_rates[["independent"]][["rates"]])) {
-        if (any(str_detect(
-          names(coef(cpeptide_models_rates[["independent"]][["model"]])),
-          cpeptide_models_rates[["independent"]][["rates"]][i, identifier_column])))
-          if (
-            sum(!is.na(coef(cpeptide_models_rates[["independent"]][["model"]])[
-              which(str_detect(names(coef(cpeptide_models_rates[["independent"]][["model"]])),
-                               cpeptide_models_rates[["independent"]][["rates"]][i, identifier_column]))])) == 2) {
-            cpeptide_models_rates[["independent"]][["rates"]][i, "slope"] <-
-              coef(cpeptide_models_rates[["independent"]][["model"]])[
-                which(str_detect(names(coef(cpeptide_models_rates[["independent"]][["model"]])),
-                                 cpeptide_models_rates[["independent"]][["rates"]][i, identifier_column]) &
-                        str_detect(names(coef(cpeptide_models_rates[["independent"]][["model"]])),
-                                   time_column))] / time.sd
-            cpeptide_models_rates[["independent"]][["rates"]][i, "intercept"] <-
-              coef(cpeptide_models_rates[["independent"]][["model"]])[
-                which(str_detect(names(coef(cpeptide_models_rates[["independent"]][["model"]])),
-                                 cpeptide_models_rates[["independent"]][["rates"]][i, identifier_column]) &
-                        !str_detect(names(coef(cpeptide_models_rates[["independent"]][["model"]])),
-                                    time_column))]
-          }
-      }
+
+      # Match each subject to its own intercept and slope coefficients.
+      # Coefficients are located by the model's term bookkeeping rather than by searching their
+      # names for the subject identifier: a name search matched "S1" inside "S10", treated
+      # identifiers as regular expressions (so "A.1" or "(1)" failed), and errored for factors.
+      # In this model (no global intercept), the identifier term has one coefficient per subject,
+      # and the time-by-identifier term has one slope per subject, both in the order of the
+      # identifier levels used in the fit (subjects with no usable data are not among them).
+      independent_model <- cpeptide_models_rates[["independent"]][["model"]]
+      model_coefficients <- coef(independent_model)
+      term_labels <- attr(terms(independent_model), "term.labels")
+      intercept_term_index <- which(term_labels == identifier_column)
+      slope_term_index <- which(term_labels != identifier_column)
+      coefficient_term_index <- independent_model$assign
+      fitted_subjects <- independent_model$xlevels[[identifier_column]]
+
+      subject_intercepts <- model_coefficients[coefficient_term_index == intercept_term_index]
+      subject_slopes <- model_coefficients[coefficient_term_index == slope_term_index] / time.sd
+
+      rates_row_in_fit <- match(
+        as.character(cpeptide_models_rates[["independent"]][["rates"]][[identifier_column]]),
+        fitted_subjects)
+      matched_intercepts <- unname(subject_intercepts[rates_row_in_fit])
+      matched_slopes <- unname(subject_slopes[rates_row_in_fit])
+
+      # a subject needs both an intercept and a slope (e.g. a single visit gives no slope)
+      has_both_estimates <- !is.na(matched_intercepts) & !is.na(matched_slopes)
+      cpeptide_models_rates[["independent"]][["rates"]][["intercept"]] <-
+        ifelse(has_both_estimates, matched_intercepts, NA_real_)
+      cpeptide_models_rates[["independent"]][["rates"]][["slope"]] <-
+        ifelse(has_both_estimates, matched_slopes, NA_real_)
     }
     
     if ("random_effect" %in% model_type) {

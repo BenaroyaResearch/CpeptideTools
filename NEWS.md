@@ -46,6 +46,13 @@
 * `convert_Cpeptide_units()` now warns when `test_minutes` is given but neither unit is per minute,
   since it is not used; the warning also notes a value below 120 as non-standard. Previously it was
   silently ignored.
+* `calc_Cpeptide_rates()` with `model_type = "independent"` now matches each subject to its own
+  coefficients exactly. Previously it searched coefficient names for the identifier as a regular
+  expression, so a subject whose identifier was contained in another's (`"S1"` and `"S10"`, `"B"`
+  and `"AB"`) or contained punctuation (`"A.1"`, `"(1)"`) silently got `NA` slope and intercept,
+  and a factor identifier column stopped with an error. Numeric identifiers (coerced to character)
+  hit the same problem, e.g. `1` and `10`. The `"random_effect"` and `"grouped_random_effect"`
+  models already matched exactly and are unchanged.
 * `calc_QR_for_baseline_and_endpoint()` and `make_QR_prediction_intervals()` now handle a missing
   baseline AUC, response AUC or age: that subject's QR is `NA` (and `make_QR_prediction_intervals()`
   leaves it out of the plots), with a warning giving the number missing in each column and the rows

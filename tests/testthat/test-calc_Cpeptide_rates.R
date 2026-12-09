@@ -50,13 +50,13 @@ test_that("RAT-04: subjects without enough data get NA, and the others are unaff
   expect_true(all(is.na(rates$intercept[4:5])))
 })
 
-test_that("RAT-05 [known defect D11]: an identifier contained in another identifier still gets rates", {
+test_that("RAT-05: an identifier contained in another identifier still gets rates (fixed defect D11)", {
   subject_ids <- c("S1", "S10", "S2")
   rates <- get_independent_rates(make_rates_linear(subject_ids), subject_ids)
   expect_linear_rates_recovered(rates)
 })
 
-test_that("RAT-06 [known defect D11]: numeric identifiers are coerced with a warning and all get rates", {
+test_that("RAT-06: numeric identifiers are coerced with a warning and all get rates (fixed defect D11)", {
   subject_ids <- c(1, 10, 2)
   rates_data <- make_rates_linear(subject_ids)
   expect_warning(
@@ -65,17 +65,39 @@ test_that("RAT-06 [known defect D11]: numeric identifiers are coerced with a war
   expect_linear_rates_recovered(rates)
 })
 
-test_that("RAT-07 [known defect D11]: a factor identifier column works", {
+test_that("RAT-07: a factor identifier column works (fixed defect D11)", {
   rates_data <- make_rates_linear()
   rates_data$subject <- factor(rates_data$subject)
   rates <- get_independent_rates(rates_data, c("A", "B", "C"))
   expect_linear_rates_recovered(rates)
 })
 
-test_that("RAT-08 [known defect D11]: identifiers with punctuation work", {
+test_that("RAT-08: identifiers with punctuation work (fixed defect D11)", {
   subject_ids <- c("A.1", "A-1", "(1)")
   rates <- get_independent_rates(make_rates_linear(subject_ids), subject_ids)
   expect_linear_rates_recovered(rates)
+})
+
+test_that("RAT-16: rates follow the subject, whatever the order of rows or factor levels", {
+  # factor levels in reverse of the data order, an unused level, and rows shuffled
+  subject_ids <- c("S1", "S10", "S2")
+  rates_data <- make_rates_linear(subject_ids)
+  rates_data$subject <- factor(rates_data$subject, levels = c("unused", "S2", "S10", "S1"))
+  rates_data <- rates_data[c(7, 1, 12, 4, 9, 2, 11, 5, 3, 10, 6, 8), ]
+  rates <- get_independent_rates(rates_data, subject_ids)
+  expect_linear_rates_recovered(rates)
+  expect_false("unused" %in% as.character(
+    calc_Cpeptide_rates(rates_data, model_type = "independent", time_column = "day")$independent$rates$subject))
+})
+
+test_that("RAT-17: a single-visit subject whose identifier is contained in another's gets NA, not the other's rates", {
+  rates_data <- rbind(
+    make_rates_linear(c("S10", "S2", "S3")),
+    data.frame(subject = "S1", day = 0, auc = 5))
+  rates <- get_independent_rates(rates_data, c("S10", "S2", "S3", "S1"))
+  expect_equal(rates$slope[1:3], rates_linear_true_slopes, tolerance = 1e-8)
+  expect_true(is.na(rates$slope[4]))
+  expect_true(is.na(rates$intercept[4]))
 })
 
 test_that("RAT-15: columns can be given by number", {
