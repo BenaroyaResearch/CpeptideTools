@@ -10,11 +10,11 @@ convert_Cpeptide_units(
 \arguments{
 \item{values}{numeric vector C-peptide values. If there are issues with values below the detection threshold, those must be resolved before running this function (i.e. values such as "<0.01" are not allowed)}
 
-\item{input_units}{character, the input units of the C-peptide values. Options include "ng_per_ml", "nmol_per_l", or less commonly "nmol_per_ml" or "ng_per_l". Each of these can be specified with and without "_per_min" appended. If "_per_min" is included, input values are assumed to be means across the time period of the MMTT or OGTT, and the number of minutes must be specified in \code{test_minutes}.}
+\item{input_units}{character, the input units of the C-peptide values, written as described in Details. Common choices are "ng_per_ml", "nmol_per_l" and "pmol_per_ml". If "_per_min" is included, input values are assumed to be means across the time period of the MMTT or OGTT, and the number of minutes must be specified in \code{test_minutes}.}
 
 \item{output_units}{character, the desired output units of the C-peptide values. Options are the same as for \code{input_units}. If "_per_min" is included, output values will be means across the time period of the MMTT or OGTT, and the number of minutes must be specified in \code{test_minutes}.}
 
-\item{test_minutes}{numeric, the number of minutes for the OGTT or MMTT. Ignored if "_per_min" is not included as part of \code{input_units} or \code{output_units}. If both input and output units use "_per_min", the number of minutes must be the same (you cannot pass two different values for this argument).}
+\item{test_minutes}{numeric, the number of minutes for the OGTT or MMTT. Required if "_per_min" is included in \code{input_units} or \code{output_units}, including when both are per minute. Otherwise it is ignored, with a warning, since passing it may mean a per-minute unit was intended. Must be at least 60; values below 120 give a warning, since standard tests run 120 or 240 minutes. If both input and output units use "_per_min", the number of minutes must be the same (you cannot pass two different values for this argument).}
 }
 \value{
 a vector containing the C-peptide values, with NA where it could not be calculated
@@ -24,4 +24,25 @@ This function converts C-peptide values between different standard units. As
 input, it takes the values (as a vector), the input units, and the desired
 output units. These can be individual timepoints or AUC or mean AUC from an
 OGTT or MMTT - the function is ambivalent.
+}
+\details{
+Units are written as a quantity, "per", and a volume, optionally followed by "per" and minutes.
+"per" may be written as "_per_", " per " or "/" (spaces around "/" are allowed); words may be
+separated by underscores or spaces; case is ignored; and leading and trailing spaces are removed.
+Each part may be abbreviated or spelled out, singular or plural:
+\itemize{
+  \item quantity: "g" or "gram"; "ug", "mcg" or "microgram" (the micro sign or Greek letter mu
+    may be used in place of "u");
+    "ng" or "nanogram"; "pg" or "picogram"; "nmol" or "nanomole"; "pmol" or "picomole"
+  \item volume: "ml", "milliliter" or "millilitre"; "l", "liter" or "litre"
+  \item minutes: "min" or "minute"
+}
+So "ng_per_ml", "ng/mL", "ng per mL", "nanograms per milliliter" and "NG_PER_ML" are the same
+unit, as are "nmol_per_l_per_min", "nmol/L/min" and "nanomoles per liter per minute". Any other
+text, such as a missing "per", an extra word, or a misspelling, is an error. Molar shorthand
+such as "nM" or "pM" is not accepted; write "nmol/L" or "pmol/L" instead.
+
+Conversion between mass and molar units uses a molecular weight for C-peptide of 3020.29 g/mol,
+so 1 ng/mL = 1000 / 3020.29 = 0.3311 nmol/L. Values in pmol/mL and nmol/L are numerically equal,
+as are values in ug/L and ng/mL.
 }

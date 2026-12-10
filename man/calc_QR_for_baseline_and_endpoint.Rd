@@ -8,29 +8,48 @@ calc_QR_for_baseline_and_endpoint(
   data_to_add_QR_values_to,
   current_response_time,
   baseline_date,
-  mean_auc_baseline_col,
-  mean_auc_response_col,
-  age_at_baseline_col)
+  mean_auc_baseline_colname,
+  mean_auc_response_colname,
+  age_at_baseline_colname,
+  mean_auc_baseline_col = NULL,
+  mean_auc_response_col = NULL,
+  age_at_baseline_col = NULL)
 }
 \arguments{
 \item{data_to_add_QR_values_to}{data frame containing subject-level data, including AUC
 values at baseline and the response timepoint, and age at baseline. The QR columns will
 be appended to this data frame and returned.}
 
-\item{current_response_time}{character, the label of the response/endpoint timepoint used
-to select the correct pre-fitted model (e.g. \code{"12 months"}).}
+\item{current_response_time}{numeric or character, the response (endpoint) time, measured from
+\code{baseline_date} (not from the start of the study), used to select the pre-fitted model.
+Stored models have response times of 90, 180 and 365 days after baseline. Give the number of
+days (e.g. \code{365}, \code{"365"} or \code{"365 days"}; must be exact), months (3, 6 or 12),
+weeks (13, 26 or 52) or 1 year, e.g. \code{"12 months"}, \code{"52 wks"} or \code{"1 yr"}.
+Units may be abbreviated ("mo", "mos", "wk", "wks", "yr", "yrs"); case is ignored.}
 
-\item{baseline_date}{character, the label of the baseline visit used to select the correct
-pre-fitted model (e.g. \code{"randomization"}).}
+\item{baseline_date}{numeric or character, the baseline visit used to select the pre-fitted
+model. Stored models have baselines at 0, 180 and 365 days. Accepts the same forms as
+\code{current_response_time}; day 0 may also be given as \code{"baseline"},
+\code{"study baseline"}, \code{"randomization"}, \code{"screening"} or \code{"day 0"}, which
+are treated as equivalent.
+Some combinations of baseline and response time could not be fully estimated for lack of
+data (currently a baseline of 365 days with a response 90 days later); choosing one is an
+error listing the combinations available.}
 
-\item{mean_auc_baseline_col}{character, the name of the column in \code{data_to_add_QR_values_to}
+\item{mean_auc_baseline_colname}{character, the name of the column in \code{data_to_add_QR_values_to}
 containing the mean AUC value at baseline.}
 
-\item{mean_auc_response_col}{character, the name of the column in \code{data_to_add_QR_values_to}
+\item{mean_auc_response_colname}{character, the name of the column in \code{data_to_add_QR_values_to}
 containing the mean AUC value at the response timepoint.}
 
-\item{age_at_baseline_col}{character, the name of the column in \code{data_to_add_QR_values_to}
+\item{age_at_baseline_colname}{character, the name of the column in \code{data_to_add_QR_values_to}
 containing the subject's age at baseline.}
+
+\item{mean_auc_baseline_col}{Deprecated; use \code{mean_auc_baseline_colname} instead. Giving both is an error.}
+
+\item{mean_auc_response_col}{Deprecated; use \code{mean_auc_response_colname} instead. Giving both is an error.}
+
+\item{age_at_baseline_col}{Deprecated; use \code{age_at_baseline_colname} instead. Giving both is an error.}
 }
 \value{
 the input data frame with four additional columns appended: \code{log_mean_AUC_baseline}
@@ -47,4 +66,9 @@ A positive QR value indicates the subject's response exceeded what would be expe
 under placebo, suggesting a treatment effect. The placebo trajectory is estimated from 
 a pre-fitted linear model stored in the package's internal \code{base_QR_models_minimal} 
 object, selected by the combination of baseline visit and response timepoint.
+}
+\details{
+A subject missing any of baseline AUC, response AUC or age gets a QR of \code{NA}, and the
+  function gives a warning listing how many values are missing in each column and which rows are
+  affected. Other subjects are unaffected.
 }

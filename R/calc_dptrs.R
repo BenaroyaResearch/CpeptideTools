@@ -22,7 +22,7 @@
 #' @param glucose_colname_prefix character, the name prefix of the columns containing the OGTT C-peptide values in mg/dL for 30, 60, 90, 120 minutes. Defaults to NULL, and EITHER this or \code{glucose_sum_colname} must be provided, but not both.
 #' @param bmi_colname, character or numeric, the column containing the BMI data. Defaults to "bmi"
 #' @param age_colname, character or numeric, the column containing the age data. Defaults to "age"
-#' @import checkmate
+#' @importFrom checkmate assert_data_frame assert_numeric
 #' @export
 #' @return a vector containing the DPTRS values
 #' @usage
@@ -50,14 +50,8 @@ calc_dptrs <-
     assert_data_frame(input_data)
 
     # check C-peptide fasting data
-    if (is.numeric(cpeptide_fasting_colname)) {
-      cpeptide_fasting_colname <- colnames(input_data)[cpeptide_fasting_colname]
-    }
-    assert(checkmate::check_string(cpeptide_fasting_colname))
-    assert_names(
-      colnames(input_data),
-      must.include = cpeptide_fasting_colname
-    )
+    cpeptide_fasting_colname <- resolve_column_name(
+      input_data, cpeptide_fasting_colname, "cpeptide_fasting_colname")
     assert_numeric(input_data[[cpeptide_fasting_colname]])
 
     cpeptide_fasting <- input_data[[cpeptide_fasting_colname]]
@@ -72,13 +66,8 @@ calc_dptrs <-
       )
     }
     if (!is.null(cpeptide_sum_colname)) {
-      assert(
-        ifelse(
-          cpeptide_sum_colname %in% colnames(input_data),
-          TRUE,
-          "cpeptide_sum_colname not found in input_data"
-        )
-      )
+      cpeptide_sum_colname <- resolve_column_name(
+        input_data, cpeptide_sum_colname, "cpeptide_sum_colname")
       assert_numeric(input_data[[cpeptide_sum_colname]])
       cpeptide_sum <- input_data[[cpeptide_sum_colname]]
     } else if (!is.null(cpeptide_colname_prefix)) {
@@ -107,13 +96,8 @@ calc_dptrs <-
       )
     }
     if (!is.null(glucose_sum_colname)) {
-      assert(
-        ifelse(
-          glucose_sum_colname %in% colnames(input_data),
-          TRUE,
-          "glucose_sum_colname not found in input_data"
-        )
-      )
+      glucose_sum_colname <- resolve_column_name(
+        input_data, glucose_sum_colname, "glucose_sum_colname")
       assert_numeric(input_data[[glucose_sum_colname]])
       glucose_sum <- input_data[[glucose_sum_colname]]
     } else if (!is.null(glucose_colname_prefix)) {
@@ -133,32 +117,12 @@ calc_dptrs <-
     }
 
     # check BMI data
-    if (is.numeric(bmi_colname)) {
-      bmi_colname <- colnames(input_data)[bmi_colname]
-    }
-    assert(checkmate::check_string(bmi_colname))
-    assert(
-      ifelse(
-        bmi_colname %in% colnames(input_data),
-        TRUE,
-        "bmi_colname not found in input_data"
-      )
-    )
+    bmi_colname <- resolve_column_name(input_data, bmi_colname, "bmi_colname")
     assert_numeric(input_data[[bmi_colname]])
     bmi <- input_data[[bmi_colname]]
 
     # check age data
-    if (is.numeric(age_colname)) {
-      age_colname <- colnames(input_data)[age_colname]
-    }
-    assert(checkmate::check_string(age_colname))
-    assert(
-      ifelse(
-        age_colname %in% colnames(input_data),
-        TRUE,
-        "age_colname not found in input_data"
-      )
-    )
+    age_colname <- resolve_column_name(input_data, age_colname, "age_colname")
     assert_numeric(input_data[[age_colname]])
     age <- input_data[[age_colname]]
 

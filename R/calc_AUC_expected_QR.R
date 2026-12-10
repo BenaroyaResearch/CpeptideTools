@@ -16,7 +16,7 @@
 #' @param timepoint numeric, the number of months at which to calculate the expected C-peptide value. Current implementation only supports 12.
 #' @param cpeptide_baseline_colname character or numeric, the column containing the C-peptide values. Defaults to "auc_mean".
 #' @param age_colname character or numeric, the column containing the age values. Defaults to "age_years".
-#' @import checkmate
+#' @importFrom checkmate assert_data_frame assert_number assert_numeric
 #' @export
 #' @return a vector containing the expected C-peptide values at the specified timepoint, in ln(nmol/L/min + 1).
 #' @usage
@@ -33,12 +33,10 @@ calc_AUC_expected_QR <-
     # check input
     assert_data_frame(input_data)
     assert_number(timepoint)
-    assert_string(cpeptide_baseline_colname)
-    assert_string(age_colname)
-    assert_names(
-      colnames(input_data),
-      must.include = c(cpeptide_baseline_colname, age_colname)
-    )
+    # convert column numbers to names, and check that each column exists
+    cpeptide_baseline_colname <- resolve_column_name(
+      input_data, cpeptide_baseline_colname, "cpeptide_baseline_colname")
+    age_colname <- resolve_column_name(input_data, age_colname, "age_colname")
     assert_numeric(input_data[[cpeptide_baseline_colname]])
     assert_numeric(input_data[[age_colname]])
 

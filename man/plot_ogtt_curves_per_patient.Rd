@@ -2,7 +2,7 @@
 % Please edit documentation in R/plot_ogtt_curves_per_patient.R
 \name{plot_ogtt_curves_per_patient}
 \alias{plot_ogtt_curves_per_patient}
-\title{Plot OGTT curves per patient over time}
+\title{Plot OGTT curves per patient over time (deprecated)}
 \usage{
 plot_ogtt_curves_per_patient(
   data,
@@ -44,10 +44,17 @@ Defaults to \code{"Ogtt_data"}.}
 
 \item{file_name}{character, the file path where the output PDF will be saved.}
 
-\item{blocks}{numeric, the number of pages (chunks) to divide patients across in the output
-PDF. Patients are randomly shuffled before chunking. Defaults to 16.}
+\item{blocks}{numeric, a whole number of 1 or more: the number of pages (chunks) to divide
+patients across in the output PDF. Patients are randomly shuffled, then split into pages of
+roughly equal size; \code{blocks = 1} puts all patients on one page. If \code{blocks} is
+more than the number of patients, there are fewer pages than \code{blocks}, and no empty
+pages.
+Defaults to 16.}
 
-\item{seed}{numeric, random seed for reproducibility of the patient shuffling. Defaults to 1.}
+\item{seed}{numeric, random seed for the patient shuffling, so that the same data and seed
+always give the same pages. Note that this sets the session's random number seed
+(\code{set.seed(seed)}), so random numbers drawn after calling this function follow from
+\code{seed}. Defaults to 1.}
 
 \item{pdf_width}{numeric, width of the output PDF in inches. Defaults to 12.}
 
@@ -58,10 +65,16 @@ subplot. Defaults to 0.15.}
 }
 \value{
 invisibly, the filtered and processed long-format data frame used for plotting,
-  with one row per patient per draw date per timepoint. As a side effect, writes a
-  multi-page PDF to \code{file_name}.
+  with one row per patient per draw date per timepoint, and a \code{page} column giving the
+  PDF page on which each patient appears. As a side effect, writes a multi-page PDF to
+  \code{file_name}.
 }
 \description{
+This function is deprecated; use \code{\link{plot_test_curves_by_subject}} instead, which
+handles MMTT or OGTT data in long or wide format and returns the plots. Calling this function
+gives a deprecation warning; it otherwise behaves as before.
+}
+\details{
 This function outputs OGTT curves over time as a multi-page PDF, where each subplot shows
 the set of curves for a given patient across different draw dates. Each curve represents
 one draw date, and is colored by the number of days elapsed since that patient's earliest

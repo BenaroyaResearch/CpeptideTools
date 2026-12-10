@@ -1,4 +1,8 @@
-#' Plot OGTT curves per patient over time
+#' Plot OGTT curves per patient over time (deprecated)
+#'
+#' This function is deprecated; use \code{\link{plot_test_curves_by_subject}} instead, which
+#' handles MMTT or OGTT data in long or wide format and returns the plots. Calling this function
+#' gives a deprecation warning; it otherwise behaves as before.
 #'
 #' This function outputs OGTT curves over time as a multi-page PDF, where each subplot shows
 #' the set of curves for a given patient across different draw dates. Each curve represents
@@ -22,22 +26,29 @@
 #' @param value_var character, the name of the column containing the OGTT measurement values.
 #'   Defaults to \code{"Ogtt_data"}.
 #' @param file_name character, the file path where the output PDF will be saved.
-#' @param blocks numeric, the number of pages (chunks) to divide patients across in the output
-#'   PDF. Patients are randomly shuffled before chunking. Defaults to 16.
-#' @param seed numeric, random seed for reproducibility of the patient shuffling. Defaults to 1.
+#' @param blocks numeric, a whole number of 1 or more: the number of pages (chunks) to divide
+#'   patients across in the output PDF. Patients are randomly shuffled, then split into pages of
+#'   roughly equal size; \code{blocks = 1} puts all patients on one page. If \code{blocks} is
+#'   more than the number of patients, there are fewer pages than \code{blocks}, and no empty
+#'   pages.
+#'   Defaults to 16.
+#' @param seed numeric, random seed for the patient shuffling, so that the same data and seed
+#'   always give the same pages. Note that this sets the session's random number seed
+#'   (\code{set.seed(seed)}), so random numbers drawn after calling this function follow from
+#'   \code{seed}. Defaults to 1.
 #' @param pdf_width numeric, width of the output PDF in inches. Defaults to 12.
 #' @param pdf_height numeric, height of the output PDF in inches. Defaults to 8.
 #' @param hline_value numeric, y-intercept of a reference horizontal line drawn in red on each
 #'   subplot. Defaults to 0.15.
-#' @import dplyr
-#' @import ggplot2
+#' @importFrom magrittr %>%
 #' @importFrom grDevices pdf dev.off
 #' @importFrom stats as.formula
 #' @importFrom rlang .data
 #' @export
 #' @return invisibly, the filtered and processed long-format data frame used for plotting,
-#'   with one row per patient per draw date per timepoint. As a side effect, writes a
-#'   multi-page PDF to \code{file_name}.
+#'   with one row per patient per draw date per timepoint, and a \code{page} column giving the
+#'   PDF page on which each patient appears. As a side effect, writes a multi-page PDF to
+#'   \code{file_name}.
 #' @usage
 #' plot_ogtt_curves_per_patient(
 #'   data,
@@ -66,7 +77,16 @@ plot_ogtt_curves_per_patient <- function(data,
                                          pdf_width = 12,
                                          pdf_height = 8,
                                          hline_value = 0.15) {
+  .Deprecated(
+    "plot_test_curves_by_subject", package = "CpeptideTools",
+    msg = paste0(
+      "plot_ogtt_curves_per_patient() is deprecated; use plot_test_curves_by_subject() instead. ",
+      "It accepts MMTT or OGTT data in long or wide format and returns the plots; ",
+      "see ?plot_test_curves_by_subject."))
   
+  checkmate::assert_int(blocks, lower = 1)
+  checkmate::assert_number(seed)
+
   # Check that requested columns exist
   required_vars <- c(id_var, draw_dt_var, time_var, value_var, ogtt_type_var)
   
@@ -112,29 +132,35 @@ plot_ogtt_curves_per_patient <- function(data,
     stop("ERROR! No complete rows remain after removing missing plotting values.")
   }
   
-  set.seed(seed)
-  
   grDevices::pdf(file_name, width = pdf_width, height = pdf_height)
   
   # Close the PDF device when the function exits (AK: neat!).
   on.exit(grDevices::dev.off(), add = TRUE)
   
-  # Shuffle IDs once
+  # Shuffle patients reproducibly. Indexing by sample.int() rather than calling sample(patient_ids)
+  # avoids R's sample() quirk: given a single number n, sample(n) shuffles 1:n instead.
+  set.seed(seed)
   patient_ids <- unique(ogtt_subset_long[[id_var]])
-  patient_ids <- sample(patient_ids, length(patient_ids))
+  patient_ids <- patient_ids[sample.int(length(patient_ids))]
   
-  # Split into roughly equal chunks
-  id_chunks <- split(
-    patient_ids,
-    cut(seq_along(patient_ids), breaks = blocks, labels = FALSE)
-  )
+  # Split into pages of roughly equal size. cut() divides the shuffled order into `blocks` equal
+  # intervals; it is kept (rather than a simpler formula) so that a given seed gives the same pages
+  # as earlier versions. cut() rejects a single interval, so one page is handled directly.
+  # Intervals with no patients (more blocks than patients) are dropped, and the remaining pages
+  # numbered 1, 2, 3, ...
+  if (blocks == 1) {
+    page_of_patient <- rep(1L, length(patient_ids))
+  } else {
+    page_interval <- cut(seq_along(patient_ids), breaks = blocks, labels = FALSE)
+    page_of_patient <- match(page_interval, unique(page_interval))
+  }
+  id_chunks <- split(patient_ids, page_of_patient)
+  
+  # record each patient's page in the returned data
+  ogtt_subset_long$page <- page_of_patient[match(ogtt_subset_long[[id_var]], patient_ids)]
   
   for (i in seq_len(length(id_chunks))) {
     chunk_ids <- id_chunks[[i]]
-    
-    if (length(chunk_ids) == 0) {
-      next
-    }
     
     random_set <- ogtt_subset_long %>%
       dplyr::filter(.data[[id_var]] %in% chunk_ids)

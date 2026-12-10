@@ -1,11 +1,11 @@
 Package: CpeptideTools
 Title: Tools for handling C-peptide data from MMTT/OGTT
-Version: 0.0.0.9004
+Version: 0.0.0.9005
 Authors@R: person("Matthew", "Dufort", email = "matt.dufort@gmail.com", role = c("aut", "cre"))
 Description: This package contains functions for handling C-peptide data, calculating rates of change using a number of differnet models.
 Imports:
     dplyr,
-    stringr,
+    stringr (>= 1.5.0),
     magrittr,
     tidyr,
     checkmate,
@@ -13,6 +13,10 @@ Imports:
     rlang,
     ggplot2,
     purrr
+Suggests:
+    testthat (>= 3.0.0),
+    withr
+Config/testthat/edition: 3
 Depends: R (>= 3.5.2)
 License: GPL-3
 Encoding: UTF-8
